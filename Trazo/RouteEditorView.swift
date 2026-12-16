@@ -1,0 +1,195 @@
+import SwiftUI
+import MapKit
+
+struct RouteEditorView: View {
+    @Environment(DataStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var draft = RouteDraft()
+    @State private var camera: MapCameraPosition = .userLocation(fallback: .automatic)
+    @State private var useSatellite = false
+    @State private var searchText = ""
+    @State private var showNameAlert = false
+    @State private var routeName = ""
+    @State private var permission = LocationPermission()
+
+    private struct Pin: Identifiable {
+        let id: Int
+        let coordinate: CLLocationCoordinate2D
+        let kind: WaypointPin.Kind
+    }
+
+    private var pins: [Pin] {
+        let points = draft.waypoints
+        return points.enumerated().map { index, point in
+            let kind: WaypointPin.Kind
+            if index == 0 {
+                kind = .start
+            } else if index == points.count - 1 {
+                kind = .end
+            } else {
+                kind = .middle
+            }
+            return Pin(id: index, coordinate: point.clCoordinate, kind: kind)
+        }
+    }
+
+    private var defaultName: String {
+        "Ruta del \(Date().formatted(.dateTime.day().month(.abbreviated)))"
+    }
+
+    var body: some View {
+        NavigationStack {
+            MapReader { proxy in
+                Map(position: $camera) {
+                    UserAnnotation()
+
+                    if draft.path.count > 1 {
+                        MapPolyline(coordinates: draft.path.map { $0.clCoordinate })
+                            .stroke(Color.brand, lineWidth: 5)
+                    }
+
+                    ForEach(pins) { pin in
+                        Annotation("Punto \(pin.id + 1)", coordinate: pin.coordinate) {
+                            WaypointPin(kind: pin.kind)
+                        }
+                    }
+                }
+                .mapStyle(useSatellite ? MapStyle.hybrid : MapStyle.standard)
+                .mapControls {
+                    MapUserLocationButton()
+                    MapCompass()
+                    MapScaleView()
+                }
+                .annotationTitles(.hidden)
+                .onTapGesture { screenPoint in
+                    if let coordinate = proxy.convert(screenPoint, from: .local) {
+                        Task { await draft.addPoint(coordinate) }
+                    }
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                controlPanel
+            }
+            .searchable(
+                text: $searchText,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "Buscar lugar"
+            )
+            .onSubmit(of: .search) {
+                Task { await searchPlace() }
+            }
+            .navigationTitle("Nueva ruta")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancelar") { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        useSatellite.toggle()
+                    } label: {
+                        Image(systemName: useSatellite ? "map" : "globe.europe.africa")
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Guardar") {
+                        routeName = defaultName
+                        showNameAlert = true
+                    }
+                    .disabled(draft.path.count < 2 || draft.isLoading)
+                }
+            }
+            .alert("Nombre de la ruta", isPresented: $showNameAlert) {
+                TextField("Nombre", text: $routeName)
+                Button("Guardar") { saveRoute() }
+                Button("Cancelar", role: .cancel) { }
+            }
+            .onAppear { permission.request() }
+        }
+    }
+
+    // MARK: - Panel inferior
+
+    private var controlPanel: some View {
+        VStack(spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(Formatters.distance(draft.distance))
+                        .font(.title.bold())
+                        .monospacedDigit()
+                    Text(draft.waypoints.isEmpty
+                         ? "Toca el mapa para empezar"
+                         : "\(draft.waypoints.count) puntos")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                if draft.isLoading {
+                    ProgressView()
+                }
+
+                Button {
+                    draft.undo()
+                } label: {
+                    Image(systemName: "arrow.uturn.backward")
+                }
+                .buttonStyle(.bordered)
+                .disabled(draft.waypoints.isEmpty || draft.isLoading)
+
+                Button(role: .destructive) {
+                    draft.clear()
+                } label: {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(.bordered)
+                .disabled(draft.waypoints.isEmpty || draft.isLoading)
+            }
+
+            Toggle("Ajustar a calles y senderos", isOn: $draft.snapToRoads)
+
+            if let notice = draft.notice {
+                Text(notice)
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding()
+        .background(.regularMaterial)
+    }
+
+    // MARK: - Acciones
+
+    private func saveRoute() {
+        let trimmed = routeName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let route = SavedRoute(
+            name: trimmed.isEmpty ? defaultName : trimmed,
+            path: draft.path,
+            distance: draft.distance
+        )
+        store.addRoute(route)
+        dismiss()
+    }
+
+    private func searchPlace() async {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return }
+
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = query
+
+        if let response = try? await MKLocalSearch(request: request).start(),
+           let item = response.mapItems.first {
+            camera = .region(
+                MKCoordinateRegion(
+                    center: item.placemark.coordinate,
+                    latitudinalMeters: 4000,
+                    longitudinalMeters: 4000
+                )
+            )
+        }
+    }
+}
