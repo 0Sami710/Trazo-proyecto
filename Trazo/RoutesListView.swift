@@ -96,16 +96,18 @@ struct RouteDetailView: View {
                 Annotation("Salida", coordinate: route.startCoordinate) {
                     WaypointPin(kind: .start)
                 }
+                .annotationTitles(.hidden)
+
                 Annotation("Meta", coordinate: route.endCoordinate) {
                     WaypointPin(kind: .end)
                 }
+                .annotationTitles(.hidden)
             }
             .mapStyle(MapStyle.standard)
             .mapControls {
                 MapCompass()
                 MapScaleView()
             }
-            .annotationTitles(.hidden)
 
             VStack(spacing: 16) {
                 HStack(alignment: .top) {

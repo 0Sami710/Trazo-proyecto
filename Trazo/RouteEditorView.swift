@@ -15,6 +15,7 @@ struct RouteEditorView: View {
 
     private struct Pin: Identifiable {
         let id: Int
+        let title: String
         let coordinate: CLLocationCoordinate2D
         let kind: WaypointPin.Kind
     }
@@ -30,7 +31,8 @@ struct RouteEditorView: View {
             } else {
                 kind = .middle
             }
-            return Pin(id: index, coordinate: point.clCoordinate, kind: kind)
+            let title: String = "Punto " + String(index + 1)
+            return Pin(id: index, title: title, coordinate: point.clCoordinate, kind: kind)
         }
     }
 
@@ -50,9 +52,10 @@ struct RouteEditorView: View {
                     }
 
                     ForEach(pins) { pin in
-                        Annotation("Punto \(pin.id + 1)", coordinate: pin.coordinate) {
+                        Annotation(pin.title, coordinate: pin.coordinate) {
                             WaypointPin(kind: pin.kind)
                         }
+                        .annotationTitles(.hidden)
                     }
                 }
                 .mapStyle(useSatellite ? MapStyle.hybrid : MapStyle.standard)
@@ -61,7 +64,6 @@ struct RouteEditorView: View {
                     MapCompass()
                     MapScaleView()
                 }
-                .annotationTitles(.hidden)
                 .onTapGesture { screenPoint in
                     if let coordinate = proxy.convert(screenPoint, from: .local) {
                         Task { await draft.addPoint(coordinate) }
