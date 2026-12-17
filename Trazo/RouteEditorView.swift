@@ -108,6 +108,9 @@ struct RouteEditorView: View {
                 Button("Cancelar", role: .cancel) { }
             }
             .onAppear { permission.request() }
+            .task(id: draft.segments.count) {
+                await draft.refreshElevation()
+            }
         }
     }
 
@@ -125,6 +128,8 @@ struct RouteEditorView: View {
                          : "\(draft.waypoints.count) puntos")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+
+                    elevationLine
                 }
 
                 Spacer()
@@ -150,6 +155,11 @@ struct RouteEditorView: View {
                 .disabled(draft.waypoints.isEmpty || draft.isLoading)
             }
 
+            if let elevation = draft.elevation, draft.path.count > 1 {
+                ElevationChartView(points: elevation.profile)
+                    .frame(height: 56)
+            }
+
             Toggle("Ajustar a calles y senderos", isOn: $draft.snapToRoads)
 
             if let notice = draft.notice {
@@ -163,14 +173,32 @@ struct RouteEditorView: View {
         .background(.regularMaterial)
     }
 
+    @ViewBuilder
+    private var elevationLine: some View {
+        if let elevation = draft.elevation, draft.path.count > 1 {
+            Text("↑ \(Formatters.meters(elevation.gain))   ↓ \(Formatters.meters(elevation.loss))")
+                .font(.footnote.weight(.semibold))
+                .monospacedDigit()
+        } else if draft.path.count > 1 {
+            Text(draft.elevationUnavailable
+                 ? "Altimetría no disponible (sin conexión)"
+                 : "Calculando desnivel…")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+
     // MARK: - Acciones
 
     private func saveRoute() {
         let trimmed = routeName.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Solo se guarda la altimetría si corresponde a la ruta tal como está ahora.
+        let currentElevation = draft.elevationSegmentCount == draft.segments.count ? draft.elevation : nil
         let route = SavedRoute(
             name: trimmed.isEmpty ? defaultName : trimmed,
             path: draft.path,
-            distance: draft.distance
+            distance: draft.distance,
+            elevation: currentElevation
         )
         store.addRoute(route)
         dismiss()

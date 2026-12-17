@@ -86,6 +86,13 @@ struct RouteDetailView: View {
 
     @State private var showPlanner = false
     @State private var confirmDelete = false
+    @State private var elevation: ElevationStats?
+    @State private var elevationFailed = false
+
+    init(route: SavedRoute) {
+        self.route = route
+        _elevation = State(initialValue: route.elevation)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -115,6 +122,8 @@ struct RouteDetailView: View {
                     StatTile(title: "Tiempo est.", value: Formatters.duration(minutes: route.estimatedMinutes))
                     StatTile(title: "Creada", value: route.createdAt.formatted(date: .abbreviated, time: .omitted))
                 }
+
+                elevationSection
 
                 Button {
                     showPlanner = true
@@ -156,6 +165,59 @@ struct RouteDetailView: View {
                 routeID: route.id,
                 distanceKm: route.distanceKmRounded
             )
+        }
+        .task {
+            await loadElevationIfNeeded()
+        }
+    }
+
+    // MARK: - Altimetría
+
+    @ViewBuilder
+    private var elevationSection: some View {
+        if let elevation {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top) {
+                    StatTile(title: "Desnivel +", value: Formatters.meters(elevation.gain))
+                    StatTile(title: "Desnivel −", value: Formatters.meters(elevation.loss))
+                    StatTile(title: "Altura máx.", value: Formatters.meters(elevation.maxElevation))
+                }
+
+                ElevationChartView(points: elevation.profile)
+                    .frame(height: 70)
+
+                Text(elevation.fromSensors
+                     ? "Datos medidos con los sensores del iPhone."
+                     : "Elevación del terreno: Copernicus DEM vía Open-Meteo. Es aproximada (resolución de ~90 m).")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        } else if elevationFailed {
+            Text("Altimetría no disponible (sin conexión).")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("Calculando altimetría…")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// Las rutas antiguas no tienen altimetría: se calcula una vez y se guarda.
+    private func loadElevationIfNeeded() async {
+        guard elevation == nil else { return }
+        elevationFailed = false
+        do {
+            let stats = try await ElevationService.stats(for: route.path)
+            elevation = stats
+            store.setElevation(stats, forRouteID: route.id)
+        } catch {
+            elevationFailed = true
         }
     }
 }

@@ -7,8 +7,10 @@ import Observation
 final class DataStore {
     private(set) var routes: [SavedRoute] = []
     private(set) var events: [PlannedEvent] = []
+    private(set) var runs: [RunRecord] = []
 
     private let fileURL: URL
+    private let runsURL: URL
 
     private struct Payload: Codable {
         var routes: [SavedRoute]
@@ -18,7 +20,47 @@ final class DataStore {
     init() {
         let base = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         fileURL = base.appendingPathComponent("trazo-data.json")
+        // Las carreras van en su propio archivo para no tocar el formato de los datos existentes.
+        runsURL = base.appendingPathComponent("trazo-runs.json")
         load()
+        loadRuns()
+    }
+
+    // MARK: Carreras grabadas
+
+    func addRun(_ run: RunRecord) {
+        runs.insert(run, at: 0)
+        saveRuns()
+    }
+
+    func deleteRun(_ run: RunRecord) {
+        runs.removeAll { $0.id == run.id }
+        saveRuns()
+    }
+
+    /// Guarda la altimetría calculada de una ruta que no la tenía.
+    func setElevation(_ stats: ElevationStats, forRouteID id: UUID) {
+        guard let index = routes.firstIndex(where: { $0.id == id }) else { return }
+        routes[index].elevation = stats
+        save()
+    }
+
+    private func loadRuns() {
+        guard let data = try? Data(contentsOf: runsURL) else { return }
+        do {
+            runs = try JSONDecoder().decode([RunRecord].self, from: data)
+        } catch {
+            print("Error cargando carreras: \(error)")
+        }
+    }
+
+    private func saveRuns() {
+        do {
+            let data = try JSONEncoder().encode(runs)
+            try data.write(to: runsURL, options: .atomic)
+        } catch {
+            print("Error guardando carreras: \(error)")
+        }
     }
 
     // MARK: Rutas

@@ -78,6 +78,20 @@ En la pestaña **Calendario**, toca **+ > Importar JSON**, pega el JSON y revisa
 - `distance_km`: distancia recomendada (entrenamiento) o total (carrera).
 - `notes`: opcional.
 
+## Correr y grabar carreras (pestaña "Correr")
+
+1. Elige una ruta guardada o "Sin ruta (carrera libre)" y pulsa **Iniciar**. La primera vez iOS pide permiso de ubicación y de movimiento (el barómetro mide la altimetría); acepta los dos.
+2. Corre con la pantalla bloqueada si quieres: la grabación sigue (verás el indicador azul de ubicación).
+3. **Pausa** detiene el tiempo y la distancia; **Reanudar** continúa; **Finalizar** pide confirmar y guarda la carrera.
+4. Al terminar verás el resumen con mapa, ritmo medio, desnivel, altimetría y parciales por km. Una carrera libre se puede guardar como ruta.
+5. El historial está en el ícono del reloj, arriba a la derecha.
+
+Si la app se cierra durante una carrera, al volver a la pestaña "Correr" aparece "Recuperar" o "Descartar" (el tiempo desde el último guardado, cada ~15 s, cuenta como pausa).
+
+## Altimetría de las rutas
+
+El editor muestra el desnivel (↑ ↓) y un perfil mientras trazas, y el detalle de cada ruta guardada muestra desnivel, altura máxima y perfil. Las rutas antiguas lo calculan la primera vez que las abres. La elevación del terreno viene de Open-Meteo (modelo Copernicus, ~90 m de resolución), así que es aproximada y requiere internet.
+
 ## Limitaciones conocidas
 
 - El acceso al calendario es de solo escritura: la app crea eventos en el Calendario del iPhone, pero no puede editarlos ni borrarlos. Si cambias o eliminas un evento en Trazo, ajústalo también en la app Calendario.

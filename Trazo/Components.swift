@@ -42,6 +42,36 @@ enum Formatters {
         return Double(cleaned)
     }
 
+    /// Metros enteros, p. ej. "125 m".
+    static func meters(_ value: Double) -> String {
+        guard value.isFinite else { return "— m" }
+        return "\(Int(value.rounded())) m"
+    }
+
+    /// Ritmo en min/km a partir de segundos por km, p. ej. "5:32". Devuelve "--:--" si no hay dato.
+    static func pace(_ secondsPerKm: Double?) -> String {
+        guard let seconds = secondsPerKm, seconds.isFinite, seconds > 0 else { return "--:--" }
+        let total = Int(seconds.rounded())
+        return "\(total / 60):" + twoDigits(total % 60)
+    }
+
+    /// Cronómetro, p. ej. "42:07" o "1:05:30".
+    static func clock(_ seconds: Double) -> String {
+        guard seconds.isFinite else { return "00:00" }
+        let total = max(0, Int(seconds.rounded(.down)))
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let secs = total % 60
+        if hours > 0 {
+            return "\(hours):" + twoDigits(minutes) + ":" + twoDigits(secs)
+        }
+        return twoDigits(minutes) + ":" + twoDigits(secs)
+    }
+
+    private static func twoDigits(_ value: Int) -> String {
+        value < 10 ? "0\(value)" : "\(value)"
+    }
+
     static func duration(minutes: Double) -> String {
         let total = Int(minutes.rounded())
         let hours = total / 60

@@ -29,6 +29,8 @@ struct SavedRoute: Identifiable, Codable, Hashable {
     var path: [Coordinate]
     var distance: Double          // metros
     var createdAt = Date()
+    /// Altimetría y desnivel. Es opcional: las rutas antiguas no lo tienen y se calcula al abrirlas.
+    var elevation: ElevationStats?
 
     var startCoordinate: CLLocationCoordinate2D {
         path.first?.clCoordinate ?? CLLocationCoordinate2D(latitude: 0, longitude: 0)

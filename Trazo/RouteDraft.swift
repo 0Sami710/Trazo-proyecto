@@ -12,6 +12,12 @@ final class RouteDraft {
     var isLoading = false
     var notice: String?
 
+    /// Altimetría de la ruta dibujada (se calcula en segundo plano, con un pequeño retraso).
+    var elevation: ElevationStats?
+    var elevationUnavailable = false
+    /// Número de tramos que tenía la ruta cuando se calculó `elevation`.
+    private(set) var elevationSegmentCount = -1
+
     /// Trazado completo que se dibuja en el mapa.
     var path: [Coordinate] {
         segments.isEmpty ? waypoints : segments.flatMap { $0 }
@@ -72,6 +78,36 @@ final class RouteDraft {
         waypoints = []
         segments = []
         notice = nil
+        elevation = nil
+        elevationUnavailable = false
+    }
+
+    /// Calcula la altimetría de la ruta actual. Se llama con `.task(id:)`, así que
+    /// si la ruta cambia mientras espera, esta llamada se cancela y empieza otra.
+    func refreshElevation() async {
+        let points = path
+        let segmentCount = segments.count
+
+        guard points.count > 1 else {
+            elevation = nil
+            elevationUnavailable = false
+            return
+        }
+
+        // Pausa corta para no consultar con cada toque en el mapa.
+        try? await Task.sleep(nanoseconds: 800_000_000)
+        guard !Task.isCancelled else { return }
+
+        elevationUnavailable = false
+        do {
+            let stats = try await ElevationService.stats(for: points)
+            guard !Task.isCancelled else { return }
+            elevation = stats
+            elevationSegmentCount = segmentCount
+        } catch {
+            guard !Task.isCancelled else { return }
+            elevationUnavailable = true
+        }
     }
 
     // MARK: - Direcciones de MapKit
