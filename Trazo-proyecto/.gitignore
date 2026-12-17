@@ -1,7 +1,0 @@
-.DS_Store
-Trazo.xcodeproj/
-Info.plist
-build/
-build.log
-Payload/
-*.ipa
