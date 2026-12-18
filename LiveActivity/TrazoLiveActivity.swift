@@ -1,4 +1,5 @@
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -18,18 +19,16 @@ struct TrazoRunLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    MetricView(title: "Ritmo", value: pace(context.state.currentPaceSecondsPerKm))
+                    MetricView(title: "RITMO ACTUAL", value: pace(context.state.currentPaceSecondsPerKm))
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    MetricView(title: "Distancia", value: distance(context.state.distanceMeters))
+                    MetricView(title: "RITMO MEDIO", value: pace(context.state.averagePaceSecondsPerKm))
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack {
-                        Text(context.state.isPaused ? "Pausada" : "Ritmo medio")
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text(context.state.isPaused ? "" : pace(context.state.averagePaceSecondsPerKm))
-                            .fontWeight(.semibold)
+                    HStack(spacing: 12) {
+                        MetricView(title: "DISTANCIA", value: distance(context.state.distanceMeters))
+                        Spacer(minLength: 4)
+                        RunControlButton(isPaused: context.state.isPaused, compact: true)
                     }
                 }
             } compactLeading: {
@@ -63,14 +62,16 @@ private struct LockScreenRunView: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 MetricView(title: "RITMO ACTUAL", value: pace(context.state.currentPaceSecondsPerKm))
-                Spacer(minLength: 8)
+                Spacer(minLength: 4)
                 MetricView(title: "RITMO MEDIO", value: pace(context.state.averagePaceSecondsPerKm))
-                Spacer(minLength: 8)
+                Spacer(minLength: 4)
                 MetricView(title: "DISTANCIA", value: distance(context.state.distanceMeters))
+                RunControlButton(isPaused: context.state.isPaused, compact: false)
             }
         }
         .foregroundStyle(.white)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Carrera. Ritmo actual \(pace(context.state.currentPaceSecondsPerKm)), ritmo medio \(pace(context.state.averagePaceSecondsPerKm)), distancia \(distance(context.state.distanceMeters))")
     }
@@ -92,6 +93,59 @@ private struct MetricView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
         }
+    }
+}
+
+private struct RunControlButton: View {
+    let isPaused: Bool
+    let compact: Bool
+
+    var body: some View {
+        if isPaused {
+            if compact {
+                Button(intent: ResumeRunIntent()) {
+                    Label("Reanudar", systemImage: "play.fill").font(.caption.bold())
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.green)
+            } else {
+                Button(intent: ResumeRunIntent()) {
+                    Label("Reanudar", systemImage: "play.fill").font(.caption2.bold())
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.green)
+            }
+        } else if compact {
+            Button(intent: PauseRunIntent()) {
+                Label("Pausar", systemImage: "pause.fill").font(.caption.bold())
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.orange)
+        } else {
+            Button(intent: PauseRunIntent()) {
+                Label("Pausar", systemImage: "pause.fill").font(.caption2.bold())
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.orange)
+        }
+    }
+}
+
+struct PauseRunIntent: AppIntent {
+    static var title: LocalizedStringResource = "Pausar carrera"
+    static var openAppWhenRun = true
+
+    func perform() async throws -> some IntentResult {
+        .result(opensIntent: OpenURLIntent(URL(string: "trazo://run/pause")!))
+    }
+}
+
+struct ResumeRunIntent: AppIntent {
+    static var title: LocalizedStringResource = "Reanudar carrera"
+    static var openAppWhenRun = true
+
+    func perform() async throws -> some IntentResult {
+        .result(opensIntent: OpenURLIntent(URL(string: "trazo://run/resume")!))
     }
 }
 

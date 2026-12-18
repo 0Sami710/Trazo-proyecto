@@ -46,6 +46,10 @@ targets:
           - location
         NSCalendarsWriteOnlyAccessUsageDescription: "Se usa para añadir tus entrenamientos y carreras al calendario."
         NSSupportsLiveActivities: true
+        CFBundleURLTypes:
+          - CFBundleURLName: com.trazo.app.beta
+            CFBundleURLSchemes:
+              - trazo
 
   TrazoLiveActivity:
     type: app-extension
