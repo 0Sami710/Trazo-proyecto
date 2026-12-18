@@ -24,6 +24,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.trazo.app.beta
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: TRAZO_APP
     info:
       path: Info.plist
       properties:
@@ -46,10 +47,6 @@ targets:
           - location
         NSCalendarsWriteOnlyAccessUsageDescription: "Se usa para añadir tus entrenamientos y carreras al calendario."
         NSSupportsLiveActivities: true
-        CFBundleURLTypes:
-          - CFBundleURLName: com.trazo.app.beta
-            CFBundleURLSchemes:
-              - trazo
 
   TrazoLiveActivity:
     type: app-extension
@@ -58,12 +55,14 @@ targets:
     sources:
       - path: LiveActivity
       - path: Trazo/RunActivityAttributes.swift
+      - path: Trazo/RunActivityIntents.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.trazo.app.beta.LiveActivity
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: true
         APPLICATION_EXTENSION_API_ONLY: true
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: WIDGET_EXTENSION
     info:
       path: TrazoLiveActivity-Info.plist
       properties:

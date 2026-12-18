@@ -131,24 +131,6 @@ private struct RunControlButton: View {
     }
 }
 
-struct PauseRunIntent: AppIntent {
-    static var title: LocalizedStringResource = "Pausar carrera"
-    static var openAppWhenRun = true
-
-    func perform() async throws -> some IntentResult {
-        .result(opensIntent: OpenURLIntent(URL(string: "trazo://run/pause")!))
-    }
-}
-
-struct ResumeRunIntent: AppIntent {
-    static var title: LocalizedStringResource = "Reanudar carrera"
-    static var openAppWhenRun = true
-
-    func perform() async throws -> some IntentResult {
-        .result(opensIntent: OpenURLIntent(URL(string: "trazo://run/resume")!))
-    }
-}
-
 private func pace(_ secondsPerKm: Double?) -> String {
     guard let secondsPerKm, secondsPerKm.isFinite, secondsPerKm > 0 else { return "--:--" }
     let wholeSeconds = Int(secondsPerKm.rounded())

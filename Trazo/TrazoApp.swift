@@ -3,7 +3,13 @@ import SwiftUI
 @main
 struct TrazoApp: App {
     @State private var store = DataStore()
-    @State private var tracker = RunTracker()
+    @State private var tracker: RunTracker
+
+    init() {
+        let tracker = RunTracker()
+        _tracker = State(initialValue: tracker)
+        RunTracker.shared = tracker
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -20,14 +26,6 @@ struct TrazoApp: App {
             .environment(store)
             .environment(tracker)
             .tint(Color.brand)
-            .onOpenURL { url in
-                guard url.scheme == "trazo", url.host == "run" else { return }
-                switch url.path {
-                case "/pause": tracker.pause()
-                case "/resume": tracker.resume()
-                default: break
-                }
-            }
         }
     }
 }

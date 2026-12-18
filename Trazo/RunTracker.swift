@@ -81,6 +81,8 @@ final class LocationRecorder: NSObject, CLLocationManagerDelegate {
 @Observable
 final class RunTracker {
 
+    static var shared: RunTracker?
+
     private struct PaceSample {
         var time: Double
         var distance: Double
