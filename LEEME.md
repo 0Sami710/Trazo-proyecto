@@ -88,6 +88,15 @@ En la pestaña **Calendario**, toca **+ > Importar JSON**, pega el JSON y revisa
 
 Si la app se cierra durante una carrera, al volver a la pestaña "Correr" aparece "Recuperar" o "Descartar" (el tiempo desde el último guardado, cada ~15 s, cuenta como pausa).
 
+## Vibración y sonido
+
+- **Carrera:** al iniciar, pausar, reanudar, finalizar y al completar cada kilómetro.
+- **Rutas:** vibración ligera al añadir un punto, deshacer, borrar y guardar.
+- Se pueden apagar por separado en la pestaña "Correr" (interruptores "Vibración" y "Sonido"), y ahí mismo está el botón "Probar".
+- Con la app abierta se usa `UIImpactFeedbackGenerator`. Apple documenta que esa háptica solo funciona con la app en primer plano, así que con la pantalla bloqueada se usa `AudioServicesPlaySystemSound` (vibración del sistema).
+- Los sonidos dependen del volumen del timbre y se silencian con el interruptor lateral. Con la pantalla bloqueada puede que no se oigan; la vibración es la señal fiable.
+- Los números de sonido del sistema no están documentados por Apple. Si alguno no suena en tu iOS, se cambia por otro.
+
 ## Altimetría de las rutas
 
 El editor muestra el desnivel (↑ ↓) y un perfil mientras trazas, y el detalle de cada ruta guardada muestra desnivel, altura máxima y perfil. Las rutas antiguas lo calculan la primera vez que las abres. La elevación del terreno viene de Open-Meteo (modelo Copernicus, ~90 m de resolución), así que es aproximada y requiere internet.

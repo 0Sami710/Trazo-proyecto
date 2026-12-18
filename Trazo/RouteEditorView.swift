@@ -108,6 +108,11 @@ struct RouteEditorView: View {
                 Button("Cancelar", role: .cancel) { }
             }
             .onAppear { permission.request() }
+            .onChange(of: draft.waypoints.count) { oldValue, newValue in
+                if newValue > oldValue {
+                    Feedback.pointAdded()
+                }
+            }
             .task(id: draft.segments.count) {
                 await draft.refreshElevation()
             }
@@ -140,6 +145,7 @@ struct RouteEditorView: View {
 
                 Button {
                     draft.undo()
+                    Feedback.pointRemoved()
                 } label: {
                     Image(systemName: "arrow.uturn.backward")
                 }
@@ -148,6 +154,7 @@ struct RouteEditorView: View {
 
                 Button(role: .destructive) {
                     draft.clear()
+                    Feedback.routeCleared()
                 } label: {
                     Image(systemName: "trash")
                 }
@@ -201,6 +208,7 @@ struct RouteEditorView: View {
             elevation: currentElevation
         )
         store.addRoute(route)
+        Feedback.routeSaved()
         dismiss()
     }
 

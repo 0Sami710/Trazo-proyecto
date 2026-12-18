@@ -136,6 +136,7 @@ final class RunTracker {
         state = .running
         startSensors()
         saveSnapshot(force: true)
+        Feedback.runStarted()
     }
 
     func pause() {
@@ -144,6 +145,7 @@ final class RunTracker {
         currentPace = nil
         state = .paused
         saveSnapshot(force: true)
+        Feedback.runPaused()
     }
 
     func resume() {
@@ -161,6 +163,7 @@ final class RunTracker {
             startSensors()
         }
         saveSnapshot(force: true)
+        Feedback.runResumed()
     }
 
     /// Termina la carrera y devuelve el resultado. Quien lo llame decide si lo guarda.
@@ -211,6 +214,7 @@ final class RunTracker {
         )
 
         endSession()
+        Feedback.runFinished()
         return record
     }
 
@@ -360,6 +364,13 @@ final class RunTracker {
     /// Cierra cada kilómetro en el instante exacto en que se cruza (interpolando entre dos puntos).
     private func registerSplits(from oldDistance: Double, to newDistance: Double, previousTime: Double, currentTime: Double) {
         var boundary = Double(splits.count + 1) * 1000
+        let splitsBefore = splits.count
+        defer {
+            // Un aviso por actualización, aunque se cruce más de un kilómetro de golpe.
+            if splits.count > splitsBefore {
+                Feedback.kilometerCompleted()
+            }
+        }
         while newDistance >= boundary {
             let fraction = (boundary - oldDistance) / (newDistance - oldDistance)
             let clamped = min(1, max(0, fraction))

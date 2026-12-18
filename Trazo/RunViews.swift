@@ -63,6 +63,8 @@ struct RunSetupView: View {
     @State private var selectedRouteID: UUID?
     @State private var camera: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var permission = LocationPermission()
+    @AppStorage(feedbackHapticsKey) private var hapticsOn = true
+    @AppStorage(feedbackSoundsKey) private var soundsOn = true
 
     private var selectedRoute: SavedRoute? {
         store.route(withID: selectedRouteID)
@@ -124,6 +126,17 @@ struct RunSetupView: View {
                         .tag(Optional(route.id))
                 }
             }
+
+            HStack(spacing: 16) {
+                Toggle("Vibración", isOn: $hapticsOn)
+                Toggle("Sonido", isOn: $soundsOn)
+            }
+            .font(.subheadline)
+
+            Button("Probar vibración y sonido") {
+                Feedback.kilometerCompleted()
+            }
+            .font(.footnote)
 
             Button {
                 tracker.start(routeID: selectedRouteID)
