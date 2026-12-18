@@ -21,7 +21,7 @@ targets:
       - path: Trazo
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.trazo.app.beta
+        PRODUCT_BUNDLE_IDENTIFIER: com.trazo.app
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: TRAZO_APP
@@ -33,7 +33,7 @@ targets:
         CFBundleIdentifier: "$(PRODUCT_BUNDLE_IDENTIFIER)"
         CFBundleInfoDictionaryVersion: "6.0"
         CFBundleName: "$(PRODUCT_NAME)"
-        CFBundleDisplayName: "Trazo Beta"
+        CFBundleDisplayName: "Trazo"
         CFBundlePackageType: "$(PRODUCT_BUNDLE_PACKAGE_TYPE)"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
@@ -58,7 +58,7 @@ targets:
       - path: Trazo/RunActivityIntents.swift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.trazo.app.beta.LiveActivity
+        PRODUCT_BUNDLE_IDENTIFIER: com.trazo.app.LiveActivity
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: true
         APPLICATION_EXTENSION_API_ONLY: true
