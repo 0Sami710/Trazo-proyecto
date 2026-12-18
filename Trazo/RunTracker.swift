@@ -116,6 +116,7 @@ final class RunTracker {
     @ObservationIgnored private var baroPoints = 0
     @ObservationIgnored private var gainReference: Double?
     @ObservationIgnored private var lastSnapshotDate = Date.distantPast
+    @ObservationIgnored private var lastActivityUpdateDate = Date.distantPast
     @ObservationIgnored private let snapshotURL: URL
 
     init() {
@@ -134,6 +135,9 @@ final class RunTracker {
         followedRouteID = routeID
         startDate = Date()
         state = .running
+        let activityState = liveActivityState()
+        let activityStartDate = startDate
+        Task { await RunActivityService.start(state: activityState, startedAt: activityStartDate) }
         startSensors()
         saveSnapshot(force: true)
         Feedback.runStarted()
@@ -144,6 +148,7 @@ final class RunTracker {
         pauseStart = Date()
         currentPace = nil
         state = .paused
+        publishActivityUpdate()
         saveSnapshot(force: true)
         Feedback.runPaused()
     }
@@ -159,6 +164,7 @@ final class RunTracker {
         paceSamples = []
         currentPace = nil
         state = .running
+        publishActivityUpdate()
         if recorder == nil {
             startSensors()
         }
@@ -213,6 +219,8 @@ final class RunTracker {
             usedBarometer: usedBarometer
         )
 
+        let finalActivityState = liveActivityState(isPaused: false)
+        Task { await RunActivityService.finish(state: finalActivityState) }
         endSession()
         Feedback.runFinished()
         return record
@@ -220,6 +228,7 @@ final class RunTracker {
 
     func discard() {
         guard state != .idle else { return }
+        Task { await RunActivityService.discard() }
         endSession()
     }
 
@@ -241,6 +250,9 @@ final class RunTracker {
         recomputeGain()
         recoverableSnapshot = nil
         state = .paused
+        let activityState = liveActivityState(isPaused: true)
+        let activityStartDate = startDate
+        Task { await RunActivityService.start(state: activityState, startedAt: activityStartDate) }
     }
 
     func discardRecoverable() {
@@ -354,6 +366,9 @@ final class RunTracker {
         lastPointDate = Date()
         updateGain(with: altitude)
         updatePace(time: activeNow)
+        if Date().timeIntervalSince(lastActivityUpdateDate) >= 5 {
+            publishActivityUpdate()
+        }
         saveSnapshot()
     }
 
@@ -403,6 +418,24 @@ final class RunTracker {
         }
         let pace = deltaTime / deltaDistance * 1000
         currentPace = (pace >= 120 && pace <= 1800) ? pace : nil
+    }
+
+    private func liveActivityState(isPaused: Bool? = nil) -> RunActivityAttributes.ContentState {
+        let elapsed = activeSeconds(at: Date())
+        let averagePace = distance > 0 ? elapsed / distance * 1000 : nil
+        return RunActivityAttributes.ContentState(
+            distanceMeters: distance,
+            currentPaceSecondsPerKm: currentPace,
+            averagePaceSecondsPerKm: averagePace,
+            isPaused: isPaused ?? (state == .paused)
+        )
+    }
+
+    private func publishActivityUpdate() {
+        guard state != .idle else { return }
+        lastActivityUpdateDate = Date()
+        let activityState = liveActivityState()
+        Task { await RunActivityService.update(state: activityState) }
     }
 
     // MARK: - Altura

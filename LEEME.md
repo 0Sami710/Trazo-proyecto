@@ -39,7 +39,7 @@ Es posible: esta app nunca se ha compilado en un Mac real. Abre la ejecución fa
 3. Escribe tu **Apple ID** y arrastra `Trazo.ipa` a la ventana.
 4. Pulsa **Start** y escribe la contraseña cuando la pida.
    - Si tu Apple ID tiene verificación en dos pasos, puede pedirte el código que llega a tus dispositivos. Si Sideloadly rechaza la contraseña, genera una "contraseña específica de app" desde la página de tu cuenta de Apple y úsala.
-   - Si se queja del *Bundle ID*, abre **Advanced Options** y cámbialo por uno único, por ejemplo `com.tunombre.trazo`.
+   - Esta compilación se instala como **Trazo Beta** con el identificador `com.trazo.app.beta`, separado de la app original. Deja ese Bundle ID al firmar para conservar ambas; si debes cambiarlo, usa otro identificador único que no sea el de Trazo original.
 5. Cuando termine, en el iPhone ve a **Ajustes > General > VPN y gestión de dispositivos**, toca tu Apple ID y **Confiar**.
 6. Abre **Trazo** y acepta los permisos de ubicación y de calendario cuando los pida.
 
@@ -85,6 +85,8 @@ En la pestaña **Calendario**, toca **+ > Importar JSON**, pega el JSON y revisa
 3. **Pausa** detiene el tiempo y la distancia; **Reanudar** continúa; **Finalizar** pide confirmar y guarda la carrera.
 4. Al terminar verás el resumen con mapa, ritmo medio, desnivel, altimetría y parciales por km. Una carrera libre se puede guardar como ruta.
 5. El historial está en el ícono del reloj, arriba a la derecha.
+
+Durante una carrera también aparece una Actividad en Vivo en la pantalla bloqueada y, en iPhone compatibles, en la Isla Dinámica. Muestra ritmo actual, ritmo medio y distancia; se actualiza mientras la app recibe GPS. Si no aparece, revisa que las Actividades en Vivo estén permitidas para Trazo en los Ajustes del iPhone.
 
 Si la app se cierra durante una carrera, al volver a la pestaña "Correr" aparece "Recuperar" o "Descartar" (el tiempo desde el último guardado, cada ~15 s, cuenta como pausa).
 
