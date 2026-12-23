@@ -50,7 +50,7 @@ enum Performance {
             var lo = 1.0
             var hi = 86400.0
             guard let fast = vdot(distance: distance, seconds: lo), fast >= best.value,
-                  let slow = vdot(distance: distance, seconds: hi), slow <= best.value else { return nil }
+                  (vdot(distance: distance, seconds: hi) ?? 0) <= best.value else { return nil }
             for _ in 0..<80 {
                 let mid = (lo + hi) / 2
                 if (vdot(distance: distance, seconds: mid) ?? 0) > best.value { lo = mid }

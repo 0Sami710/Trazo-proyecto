@@ -25,10 +25,14 @@ let defaultRPE = Performance.forecast(runs: [run(5000, 1500)])!
 near(defaultRPE.predictions[0].seconds, 1500 * 0.955)
 precondition(Performance.forecast(runs: [run(5000, 1500, rpe: 5), run(5000, 1500, days: 57)]) == nil)
 var recorded = run(6000, 1800)
-recorded.points = (0...6).map {
-    RunPoint(latitude: 0, longitude: Double($0) / 100, altitude: nil,
-             distance: Double($0) * 1000, time: Double($0) * 300,
-             elapsed: Double($0) * 300 + ($0 >= 3 ? 60 : 0))
+for index in 0...6 {
+    let n = Double(index)
+    let activeTime = n * 300.0
+    let pauseTime: Double = index >= 3 ? 60.0 : 0.0
+    let point = RunPoint(latitude: 0.0, longitude: n / 100.0, altitude: nil,
+                         distance: n * 1000.0, time: activeTime,
+                         elapsed: activeTime + pauseTime)
+    recorded.points.append(point)
 }
 near(PersonalRecords.best(in: recorded, distance: 5000)!.seconds, 1560)
 recorded.points[2].distance = 100000
