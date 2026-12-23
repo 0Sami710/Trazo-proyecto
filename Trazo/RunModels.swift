@@ -8,6 +8,7 @@ struct RunPoint: Codable {
     var altitude: Double?       // metros, nil si no hay dato fiable
     var distance: Double        // metros acumulados
     var time: Double            // segundos activos (sin pausas) desde el inicio
+    var elapsed: Double? = nil  // segundos desde el inicio, incluidas las pausas
 
     enum CodingKeys: String, CodingKey {
         case latitude = "lat"
@@ -15,6 +16,7 @@ struct RunPoint: Codable {
         case altitude = "alt"
         case distance = "d"
         case time = "t"
+        case elapsed = "e"
     }
 }
 
@@ -41,6 +43,8 @@ struct RunRecord: Identifiable, Codable {
     var elevation: ElevationStats?
     var routeID: UUID?              // ruta planificada que se siguió, si había
     var usedBarometer: Bool
+    var elapsedDuration: TimeInterval? = nil
+    var rpe: Int? = nil
 
     var averagePaceSecondsPerKm: Double? {
         distance > 0 ? duration / distance * 1000 : nil

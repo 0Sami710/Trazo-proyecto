@@ -3,6 +3,7 @@ import SwiftUI
 // MARK: - Pestaña de calendario
 
 struct CalendarTabView: View {
+    @Binding var openEventID: UUID?
     @Environment(DataStore.self) private var store
 
     @State private var selectedDate = Date()
@@ -139,6 +140,17 @@ struct CalendarTabView: View {
                 AIExportView()
             }
         }
+        .onAppear { openRequestedEvent() }
+        .onChange(of: openEventID) { openRequestedEvent() }
+    }
+
+    private func openRequestedEvent() {
+        guard let id = openEventID else { return }
+        defer { openEventID = nil }
+        guard let event = store.events.first(where: { $0.id == id }) else { return }
+        selectedDate = event.date
+        displayedMonth = event.date
+        editorTarget = EditorTarget(event: event, date: event.date)
     }
 }
 

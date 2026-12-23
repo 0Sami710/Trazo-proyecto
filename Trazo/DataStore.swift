@@ -24,6 +24,7 @@ final class DataStore {
         runsURL = base.appendingPathComponent("trazo-runs.json")
         load()
         loadRuns()
+        WidgetEvents.publish(events)
     }
 
     // MARK: Carreras grabadas
@@ -35,6 +36,13 @@ final class DataStore {
 
     func deleteRun(_ run: RunRecord) {
         runs.removeAll { $0.id == run.id }
+        saveRuns()
+    }
+
+    func setRPE(_ rpe: Int?, for id: UUID) {
+        guard rpe == nil || (1...10).contains(rpe ?? 0),
+              let index = runs.firstIndex(where: { $0.id == id }) else { return }
+        runs[index].rpe = rpe
         saveRuns()
     }
 
@@ -152,6 +160,7 @@ final class DataStore {
         do {
             let data = try JSONEncoder().encode(Payload(routes: routes, events: events))
             try data.write(to: fileURL, options: .atomic)
+            WidgetEvents.publish(events)
         } catch {
             print("Error guardando datos: \(error)")
         }

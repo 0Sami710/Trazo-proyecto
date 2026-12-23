@@ -218,7 +218,8 @@ final class RunTracker {
             splits: finalSplits,
             elevation: stats,
             routeID: followedRouteID,
-            usedBarometer: usedBarometer
+            usedBarometer: usedBarometer,
+            elapsedDuration: endDate.timeIntervalSince(startDate)
         )
 
         let finalActivityState = liveActivityState(isPaused: false)
@@ -361,7 +362,8 @@ final class RunTracker {
                 longitude: roundTo(location.coordinate.longitude, 1_000_000),
                 altitude: altitude.map { roundTo($0, 10) },
                 distance: roundTo(distance, 10),
-                time: roundTo(activeNow, 10)
+                time: roundTo(activeNow, 10),
+                elapsed: location.timestamp.timeIntervalSince(startDate)
             )
         )
         lastAccepted = location

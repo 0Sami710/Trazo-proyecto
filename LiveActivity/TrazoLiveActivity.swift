@@ -7,6 +7,8 @@ import WidgetKit
 struct TrazoLiveActivityBundle: WidgetBundle {
     var body: some Widget {
         TrazoRunLiveActivity()
+        UpcomingWorkoutWidget()
+        UpcomingRaceWidget()
     }
 }
 

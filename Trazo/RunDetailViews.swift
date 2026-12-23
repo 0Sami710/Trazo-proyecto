@@ -16,6 +16,11 @@ struct RunHistoryView: View {
                 )
             } else {
                 List {
+                    NavigationLink {
+                        PersonalRecordsView()
+                    } label: {
+                        Label("Mis récords", systemImage: "trophy")
+                    }
                     ForEach(store.runs) { run in
                         NavigationLink {
                             RunDetailView(run: run)
@@ -62,13 +67,14 @@ struct RunRow: View {
 // MARK: - Resumen al terminar (hoja)
 
 struct RunSummarySheet: View {
+    @Environment(DataStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
     let run: RunRecord
 
     var body: some View {
         NavigationStack {
-            RunDetailView(run: run)
+            RunDetailView(run: run, showAchievements: true)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Listo") { dismiss() }
@@ -85,6 +91,7 @@ struct RunDetailView: View {
     @Environment(\.dismiss) private var dismiss
 
     let run: RunRecord
+    var showAchievements = false
 
     @State private var showNameAlert = false
     @State private var routeName = ""
@@ -131,6 +138,11 @@ struct RunDetailView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12))
 
                 statsGrid
+
+                if showAchievements {
+                    AchievementSection(run: run)
+                }
+                RPEEditor(runID: run.id)
 
                 elevationSection
 

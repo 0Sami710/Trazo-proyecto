@@ -13,6 +13,11 @@ jobs:
       - name: Descargar el código
         uses: actions/checkout@v4
 
+      - name: Comprobar predicciones y récords
+        run: |
+          swiftc Trazo/RunModels.swift Trazo/Performance.swift Checks/main.swift -o "$RUNNER_TEMP/performance-checks"
+          "$RUNNER_TEMP/performance-checks"
+
       - name: Instalar XcodeGen
         run: brew install xcodegen
 
