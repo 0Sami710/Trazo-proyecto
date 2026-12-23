@@ -103,6 +103,11 @@ Si la app se cierra durante una carrera, al volver a la pestaña "Correr" aparec
 
 El editor muestra el desnivel (↑ ↓) y un perfil mientras trazas, y el detalle de cada ruta guardada muestra desnivel, altura máxima y perfil. Las rutas antiguas lo calculan la primera vez que las abres. La elevación del terreno viene de Open-Meteo (modelo Copernicus, ~90 m de resolución), así que es aproximada y requiere internet.
 
+## Carreras completadas y exportación para IA
+
+- En **Calendario**, los días con carreras grabadas muestran un punto verde; al elegir el día aparecen en "Completadas".
+- **+ > Exportar para IA** genera un JSON con las carreras hechas y los eventos programados entre dos fechas, para copiarlo o compartirlo. No incluye coordenadas GPS.
+
 ## Limitaciones conocidas
 
 - El acceso al calendario es de solo escritura: la app crea eventos en el Calendario del iPhone, pero no puede editarlos ni borrarlos. Si cambias o eliminas un evento en Trazo, ajústalo también en la app Calendario.

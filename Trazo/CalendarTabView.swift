@@ -9,6 +9,7 @@ struct CalendarTabView: View {
     @State private var displayedMonth = Date()
     @State private var editorTarget: EditorTarget?
     @State private var showImport = false
+    @State private var showExport = false
 
     private struct EditorTarget: Identifiable {
         let id = UUID()
@@ -18,6 +19,11 @@ struct CalendarTabView: View {
 
     private var dayEvents: [PlannedEvent] {
         store.events(on: selectedDate)
+    }
+
+    /// Carreras grabadas ese día (incluye las que ya estaban en el historial).
+    private var dayRuns: [RunRecord] {
+        store.runs.filter { Calendar.current.isDate($0.startDate, inSameDayAs: selectedDate) }
     }
 
     private var upcomingRaces: [PlannedEvent] {
@@ -30,14 +36,15 @@ struct CalendarTabView: View {
                 MonthGridView(
                     displayedMonth: $displayedMonth,
                     selectedDate: $selectedDate,
-                    events: store.events
+                    events: store.events,
+                    completedDates: store.runs.map { $0.startDate }
                 )
                 .padding(.horizontal)
                 .padding(.bottom, 8)
 
                 List {
                     Section {
-                        if dayEvents.isEmpty {
+                        if dayEvents.isEmpty && dayRuns.isEmpty {
                             Text("Sin eventos este día")
                                 .foregroundStyle(.secondary)
                         } else {
@@ -56,6 +63,18 @@ struct CalendarTabView: View {
                         }
                     } header: {
                         Text(selectedDate.formatted(date: .complete, time: .omitted))
+                    }
+
+                    if !dayRuns.isEmpty {
+                        Section("Completadas") {
+                            ForEach(dayRuns) { run in
+                                NavigationLink {
+                                    RunDetailView(run: run)
+                                } label: {
+                                    RunRow(run: run, tint: Color.green)
+                                }
+                            }
+                        }
                     }
 
                     if !upcomingRaces.isEmpty {
@@ -99,6 +118,12 @@ struct CalendarTabView: View {
                         } label: {
                             Label("Importar JSON", systemImage: "square.and.arrow.down")
                         }
+
+                        Button {
+                            showExport = true
+                        } label: {
+                            Label("Exportar para IA", systemImage: "square.and.arrow.up")
+                        }
                     } label: {
                         Image(systemName: "plus")
                     }
@@ -110,6 +135,9 @@ struct CalendarTabView: View {
             .sheet(isPresented: $showImport) {
                 ImportJSONView()
             }
+            .sheet(isPresented: $showExport) {
+                AIExportView()
+            }
         }
     }
 }
@@ -120,6 +148,7 @@ struct MonthGridView: View {
     @Binding var displayedMonth: Date
     @Binding var selectedDate: Date
     let events: [PlannedEvent]
+    let completedDates: [Date]
 
     private let calendar = Calendar.current
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
@@ -212,6 +241,7 @@ struct MonthGridView: View {
         let isSelected = calendar.isDate(date, inSameDayAs: selectedDate)
         let isToday = calendar.isDateInToday(date)
         let dayKinds = kinds(on: date)
+        let hasRun = completedDates.contains { calendar.isDate($0, inSameDayAs: date) }
         let textColor: Color = isSelected ? Color.white : (isToday ? Color.brand : Color.primary)
 
         return Button {
@@ -228,6 +258,12 @@ struct MonthGridView: View {
                     ForEach(dayKinds) { kind in
                         Circle()
                             .fill(kind.color)
+                            .frame(width: 5, height: 5)
+                    }
+
+                    if hasRun {
+                        Circle()
+                            .fill(Color.green)
                             .frame(width: 5, height: 5)
                     }
                 }

@@ -37,6 +37,7 @@ struct RunHistoryView: View {
 
 struct RunRow: View {
     let run: RunRecord
+    var tint: Color = Color.brand
 
     var body: some View {
         HStack(spacing: 12) {
@@ -44,7 +45,7 @@ struct RunRow: View {
                 .font(.title3)
                 .foregroundStyle(Color.white)
                 .frame(width: 40, height: 40)
-                .background(Circle().fill(Color.brand))
+                .background(Circle().fill(tint))
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(run.startDate.formatted(date: .abbreviated, time: .shortened))
