@@ -249,6 +249,7 @@ enum ElevationService {
 
 struct ElevationChartView: View {
     let points: [ElevationPoint]
+    var totalDistance: Double? = nil
 
     private var lowest: Double { points.map { $0.elevation }.min() ?? 0 }
     private var highest: Double { points.map { $0.elevation }.max() ?? 0 }
@@ -276,11 +277,11 @@ struct ElevationChartView: View {
     }
 
     private func linePoints(in size: CGSize) -> [CGPoint] {
-        guard points.count > 1,
-              let maxDistance = points.last?.distance,
-              maxDistance > 0 else {
+        guard points.count > 1, let lastDistance = points.last?.distance else {
             return []
         }
+        let maxDistance = totalDistance ?? lastDistance
+        guard maxDistance > 0 else { return [] }
         let range = max(highest - lowest, 10)
         let padding: CGFloat = 4
         let usableHeight = size.height - padding * 2

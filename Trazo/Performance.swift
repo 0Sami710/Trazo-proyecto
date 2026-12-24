@@ -34,7 +34,8 @@ enum Performance {
         return (1.09, 1.15)
     }
 
-    static func forecast(runs: [RunRecord], now: Date = Date()) -> Forecast? {
+    static func forecast(runs: [RunRecord], now: Date = Date(),
+                         targets: [Double] = [5000, 10000, 21100, 42200]) -> Forecast? {
         let cutoff = now.addingTimeInterval(-56 * 86400)
         let recent = runs.filter { $0.startDate >= cutoff && $0.startDate <= now }
         let weekly = recent.reduce(0) { $0 + max(0, $1.distance) / 1000 } / 8
@@ -59,14 +60,20 @@ enum Performance {
             return (lo + hi) / 2
         }
         let k = exponent(weeklyKm: weekly)
-        guard let five = solve(5000), let ten = solve(10000) else { return nil }
-        let half = best.time * pow(21100 / best.run.distance, k.half)
-        let full = best.time * pow(42200 / best.run.distance, k.full)
-        guard half.isFinite, full.isFinite else { return nil }
-        return Forecast(predictions: [
-            Prediction(distance: 5000, seconds: five), Prediction(distance: 10000, seconds: ten),
-            Prediction(distance: 21100, seconds: half), Prediction(distance: 42200, seconds: full)
-        ], count: eligible.count, bestDate: best.run.startDate, weeklyKm: weekly)
+        var predictions: [Prediction] = []
+        for distance in targets {
+            guard distance.isFinite, distance > 0 else { return nil }
+            let seconds: Double?
+            if distance <= 10000 {
+                seconds = solve(distance)
+            } else {
+                let exponent = distance <= 21100 ? k.half : k.full
+                seconds = best.time * pow(distance / best.run.distance, exponent)
+            }
+            guard let seconds, seconds.isFinite, seconds > 0 else { return nil }
+            predictions.append(Prediction(distance: distance, seconds: seconds))
+        }
+        return Forecast(predictions: predictions, count: eligible.count, bestDate: best.run.startDate, weeklyKm: weekly)
     }
 }
 
@@ -75,6 +82,29 @@ struct PersonalMark: Identifiable {
     let seconds: Double
     let run: RunRecord
     let verified: Bool
+    let startDistance: Double
+    var coordinates: [CLLocationCoordinate2D] {
+        let endDistance = startDistance + distance
+        func coordinate(at d: Double) -> CLLocationCoordinate2D? {
+            guard let first = run.points.first, let last = run.points.last else { return nil }
+            if d <= first.distance { return CLLocationCoordinate2D(latitude: first.latitude, longitude: first.longitude) }
+            if d >= last.distance { return CLLocationCoordinate2D(latitude: last.latitude, longitude: last.longitude) }
+            for i in 1..<run.points.count {
+                let a = run.points[i - 1], b = run.points[i]
+                if b.distance >= d && b.distance > a.distance {
+                    let f = (d - a.distance) / (b.distance - a.distance)
+                    return CLLocationCoordinate2D(latitude: a.latitude + (b.latitude - a.latitude) * f,
+                                                  longitude: a.longitude + (b.longitude - a.longitude) * f)
+                }
+            }
+            return nil
+        }
+        var result = coordinate(at: startDistance).map { [$0] } ?? []
+        result += run.points.filter { $0.distance > startDistance && $0.distance < endDistance }
+            .map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+        if let end = coordinate(at: endDistance) { result.append(end) }
+        return result
+    }
     var id: Double { distance }
 }
 
@@ -121,12 +151,19 @@ enum PersonalRecords {
             return ts[lo] + (ts[hi] - ts[lo]) * (d - ds[lo]) / (ds[hi] - ds[lo])
         }
         var fastest = Double.infinity
+        var startDistance = first
         for d in ds {
-            if d + target <= last { fastest = min(fastest, timeAt(d + target) - timeAt(d)) }
-            if d - target >= first { fastest = min(fastest, timeAt(d) - timeAt(d - target)) }
+            if d + target <= last {
+                let time = timeAt(d + target) - timeAt(d)
+                if time < fastest { fastest = time; startDistance = d }
+            }
+            if d - target >= first {
+                let time = timeAt(d) - timeAt(d - target)
+                if time < fastest { fastest = time; startDistance = d - target }
+            }
         }
         guard fastest.isFinite, fastest > 0 else { return nil }
-        return PersonalMark(distance: target, seconds: fastest, run: run, verified: verified)
+        return PersonalMark(distance: target, seconds: fastest, run: run, verified: verified, startDistance: startDistance)
     }
 
     static func marks(_ runs: [RunRecord]) -> [PersonalMark] {

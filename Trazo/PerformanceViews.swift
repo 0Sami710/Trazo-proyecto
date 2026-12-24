@@ -10,11 +10,37 @@ private func distanceLabel(_ meters: Double) -> String {
 
 struct PredictionsView: View {
     @Environment(DataStore.self) private var store
+    @State private var distanceText = ""
+    @State private var customKm: Double?
+    @State private var customError = false
     var body: some View {
         NavigationStack {
             ScrollView {
                 if let forecast = Performance.forecast(runs: store.runs) {
                     VStack(alignment: .leading, spacing: 16) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Tu distancia").font(.headline)
+                            HStack {
+                                TextField("Kilómetros", text: $distanceText)
+                                    .keyboardType(.decimalPad)
+                                Button("Predecir") {
+                                    let normalized = distanceText.replacingOccurrences(of: ",", with: ".")
+                                    let parsed = Double(normalized)
+                                    customKm = parsed.flatMap { (0.1...200).contains($0) ? $0 : nil }
+                                    customError = customKm == nil
+                                }
+                            }
+                            if let km = customKm, km.isFinite, km > 0,
+                               let result = Performance.forecast(runs: store.runs, targets: [km * 1000])?.predictions.first {
+                                Text("\(km.formatted()) km · \(Formatters.clock(result.seconds))").font(.title3.bold())
+                                Text("Rango orientativo \(Formatters.clock(result.lower)) – \(Formatters.clock(result.upper))")
+                                    .font(.subheadline).foregroundStyle(.secondary)
+                            } else if customError {
+                                Text("Introduce una distancia entre 0,1 y 200 km.").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding()
+                        .background(.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 16))
                         Text("\(forecast.count) sesiones válidas · Mejor esfuerzo del \(forecast.bestDate.formatted(date: .abbreviated, time: .omitted))")
                             .font(.subheadline).foregroundStyle(.secondary)
                         ForEach(forecast.predictions) { prediction in
@@ -46,19 +72,34 @@ struct RPEEditor: View {
     @Environment(DataStore.self) private var store
     let runID: UUID
     var body: some View {
-        Picker("Esfuerzo percibido (RPE)", selection: Binding(
-            get: { store.runs.first { $0.id == runID }?.rpe ?? 0 },
-            set: { store.setRPE($0 == 0 ? nil : $0, for: runID) }
-        )) {
-            Text("Sin registrar").tag(0)
-            ForEach(1...10, id: \.self) { Text("\($0) / 10").tag($0) }
-        }.pickerStyle(.menu)
+        let value = store.runs.first { $0.id == runID }?.rpe
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Esfuerzo percibido", systemImage: "gauge").font(.headline)
+            Text("¿Qué nivel de dificultad tuvo esta actividad?").foregroundStyle(.secondary)
+            Slider(value: Binding(
+                get: { Double(value ?? 1) },
+                set: { store.setRPE(Int($0.rounded()), for: runID) }
+            ), in: 1...10, step: 1)
+            HStack {
+                Text("Fácil")
+                Spacer()
+                Text("Moderado")
+                Spacer()
+                Text("Esfuerzo máx.")
+            }.font(.caption)
+            HStack {
+                Text(value.map { "RPE \($0)/10" } ?? "Sin registrar").font(.subheadline)
+                Spacer()
+                Button("Omitir") { store.setRPE(nil, for: runID) }
+            }
+        }
     }
 }
 
 struct AchievementSection: View {
     @Environment(DataStore.self) private var store
     let run: RunRecord
+    var onSelect: ((PersonalMark) -> Void)? = nil
     var body: some View {
         let previous = store.runs.filter { $0.id != run.id && $0.startDate <= run.startDate }
         let old = PersonalRecords.marks(previous)
@@ -73,7 +114,12 @@ struct AchievementSection: View {
             VStack(alignment: .leading, spacing: 8) {
                 Label("Logros de esta carrera", systemImage: "trophy.fill").font(.headline).foregroundStyle(.orange)
                 ForEach(earned) { mark in
-                    Text("\(old.contains { $0.distance == mark.distance } ? "Récord" : "Primer logro") · \(distanceLabel(mark.distance)) · \(Formatters.clock(mark.seconds))\(mark.verified ? "" : " (orientativo)")")
+                    Button {
+                        onSelect?(mark)
+                    } label: {
+                        Text("\(old.contains { $0.distance == mark.distance } ? "Récord" : "Primer logro") · \(distanceLabel(mark.distance)) · \(Formatters.clock(mark.seconds))\(mark.verified ? "" : " (orientativo)")")
+                    }
+                    .disabled(onSelect == nil || ![1000.0, 5000.0].contains(mark.distance))
                 }
                 if longest { Text("Carrera más extensa · \(Formatters.distance(run.distance))") }
             }

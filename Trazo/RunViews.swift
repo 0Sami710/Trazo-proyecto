@@ -10,12 +10,28 @@ struct RunTabView: View {
 
     @State private var finishedRun: RunRecord?
     @State private var showShortAlert = false
+    @State private var showRecorder = false
 
     var body: some View {
         NavigationStack {
             Group {
                 if tracker.state == .idle {
-                    RunSetupView()
+                    RunHistoryView()
+                        .safeAreaInset(edge: .bottom) {
+                            Button {
+                                showRecorder = true
+                            } label: {
+                                Label("Registrar", systemImage: "plus.circle.fill")
+                                    .font(.title3.bold())
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 12)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.orange)
+                            .padding(.horizontal)
+                            .padding(.vertical, 8)
+                            .background(.regularMaterial)
+                        }
                 } else {
                     ActiveRunView { record in
                         handleFinished(record)
@@ -24,17 +40,22 @@ struct RunTabView: View {
             }
             .navigationTitle("Correr")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink {
-                        RunHistoryView()
-                    } label: {
-                        Image(systemName: "clock.arrow.circlepath")
-                    }
-                }
-            }
             .sheet(item: $finishedRun) { run in
                 RunSummarySheet(run: run)
+            }
+            .sheet(isPresented: $showRecorder) {
+                NavigationStack {
+                    RunSetupView()
+                        .navigationTitle("Registrar carrera")
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Cerrar") { showRecorder = false }
+                            }
+                        }
+                }
+            }
+            .onChange(of: tracker.state) {
+                if tracker.state != .idle { showRecorder = false }
             }
             .alert("Carrera muy corta", isPresented: $showShortAlert) {
                 Button("OK", role: .cancel) { }

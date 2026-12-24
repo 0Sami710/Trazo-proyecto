@@ -16,16 +16,16 @@ struct TrazoApp: App {
     var body: some Scene {
         WindowGroup {
             TabView(selection: $selectedTab) {
-                RoutesListView()
-                    .tabItem { Label("Rutas", systemImage: "map") }
+                RunTabView()
+                    .tabItem { Label("Correr", systemImage: "figure.run") }
                     .tag(0)
 
                 CalendarTabView(openEventID: $openEventID)
                     .tabItem { Label("Calendario", systemImage: "calendar") }
                     .tag(1)
 
-                RunTabView()
-                    .tabItem { Label("Correr", systemImage: "figure.run") }
+                RoutesListView()
+                    .tabItem { Label("Rutas", systemImage: "map") }
                     .tag(2)
 
                 PredictionsView()

@@ -30,7 +30,8 @@ struct UpcomingProvider: TimelineProvider {
         dates += WidgetEvents.load().filter { $0.isRace == race && $0.date > now }
             .map { $0.date.addingTimeInterval(1) }
         let entries = Set(dates).sorted().map { entry(at: $0) }
-        completion(Timeline(entries: entries, policy: .after(dates[1])))
+        let refresh = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now.addingTimeInterval(86400)
+        completion(Timeline(entries: entries, policy: .after(refresh)))
     }
 }
 
@@ -58,7 +59,8 @@ struct UpcomingWidgetView: View {
                     Text(days == 0 ? "Hoy" : "Faltan \(days) días").font(.caption.bold())
                 }
             } else {
-                Text("Sin próximos eventos").font(.subheadline)
+                Text(WidgetEvents.sharedContainerAvailable ? "Sin próximos eventos" : "Abre Trazo y revisa la firma")
+                    .font(.subheadline)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -85,6 +87,52 @@ struct UpcomingRaceWidget: Widget {
         }
         .configurationDisplayName("Próxima carrera")
         .description("Consulta tu próxima carrera y los días restantes.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+    }
+}
+
+struct WeeklyEntry: TimelineEntry {
+    let date: Date
+    let kilometers: Double
+}
+
+struct WeeklyProvider: TimelineProvider {
+    private func entry(_ date: Date) -> WeeklyEntry {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = .current
+        let start = calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? calendar.startOfDay(for: date)
+        let end = calendar.date(byAdding: .day, value: 7, to: start) ?? start
+        let meters = WidgetEvents.loadRuns().filter { $0.date >= start && $0.date < end && $0.date <= date }
+            .reduce(0.0) { $0 + $1.meters }
+        return WeeklyEntry(date: date, kilometers: meters / 1000)
+    }
+    func placeholder(in context: Context) -> WeeklyEntry {
+        WeeklyEntry(date: Date(), kilometers: 0)
+    }
+    func getSnapshot(in context: Context, completion: @escaping (WeeklyEntry) -> Void) {
+        completion(entry(Date()))
+    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<WeeklyEntry>) -> Void) {
+        let now = Date()
+        let calendar = Calendar.current
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now.addingTimeInterval(86400)
+        completion(Timeline(entries: [entry(now), entry(tomorrow)], policy: .after(tomorrow)))
+    }
+}
+
+struct WeeklyDistanceWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "TrazoWeeklyDistance", provider: WeeklyProvider()) { entry in
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Esta semana", systemImage: "figure.run").font(.caption.bold())
+                Text(entry.kilometers.formatted(.number.precision(.fractionLength(1))) + " km")
+                    .font(.title.bold().monospacedDigit())
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .containerBackground(.background, for: .widget)
+        }
+        .configurationDisplayName("Kilómetros de la semana")
+        .description("Distancia acumulada de lunes a domingo.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
     }
 }

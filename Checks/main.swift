@@ -23,6 +23,11 @@ near(forecast.predictions[0].seconds, 1500)
 near(forecast.predictions[3].seconds, 1500 * pow(42200.0 / 5000, 1.15))
 let defaultRPE = Performance.forecast(runs: [run(5000, 1500)])!
 near(defaultRPE.predictions[0].seconds, 1500 * 0.955)
+let custom = Performance.forecast(runs: [run(5000, 1500, rpe: 10)], targets: [3000, 10000, 15000])!
+precondition(custom.predictions.count == 3)
+precondition(custom.predictions.allSatisfy { $0.seconds > 0 && $0.seconds.isFinite })
+near(custom.predictions[2].seconds, 1500 * pow(3.0, 1.15))
+precondition(Performance.forecast(runs: [], targets: [5000]) == nil)
 precondition(Performance.forecast(runs: [run(5000, 1500, rpe: 5), run(5000, 1500, days: 57)]) == nil)
 var recorded = run(6000, 1800)
 for index in 0...6 {

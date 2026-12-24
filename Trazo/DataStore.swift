@@ -25,6 +25,7 @@ final class DataStore {
         load()
         loadRuns()
         WidgetEvents.publish(events)
+        WidgetEvents.publishRuns(runs)
     }
 
     // MARK: Carreras grabadas
@@ -66,6 +67,7 @@ final class DataStore {
         do {
             let data = try JSONEncoder().encode(runs)
             try data.write(to: runsURL, options: .atomic)
+            WidgetEvents.publishRuns(runs)
         } catch {
             print("Error guardando carreras: \(error)")
         }

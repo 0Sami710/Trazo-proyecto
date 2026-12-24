@@ -41,26 +41,33 @@ struct RunHistoryView: View {
 }
 
 struct RunRow: View {
+    @Environment(DataStore.self) private var store
     let run: RunRecord
     var tint: Color = Color.brand
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "figure.run")
-                .font(.title3)
-                .foregroundStyle(Color.white)
-                .frame(width: 40, height: 40)
-                .background(Circle().fill(tint))
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(run.startDate.formatted(date: .abbreviated, time: .shortened))
-                    .font(.headline)
-                Text("\(Formatters.distance(run.distance)) · \(Formatters.clock(run.duration)) · \(Formatters.pace(run.averagePaceSecondsPerKm)) /km")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Carrera del \(run.startDate.formatted(date: .abbreviated, time: .omitted))")
+                .font(.headline)
+            HStack(alignment: .top) {
+                metric("Distancia", Formatters.distance(run.distance))
+                Spacer()
+                metric("Ritmo", Formatters.pace(run.averagePaceSecondsPerKm) + " /km")
+                Spacer()
+                metric("Tiempo", Formatters.clock(run.duration))
+                Spacer()
+                let count = PersonalRecords.marks(store.runs).filter { $0.run.id == run.id }.count
+                metric("Récords", String(count))
             }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 8)
+    }
+
+    private func metric(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.subheadline.bold()).monospacedDigit()
+        }
     }
 }
 
@@ -91,7 +98,9 @@ struct RunDetailView: View {
     @Environment(\.dismiss) private var dismiss
 
     let run: RunRecord
-    var showAchievements = false
+    var showAchievements = true
+    @State private var selectedMark: PersonalMark?
+    @State private var camera: MapCameraPosition = .automatic
 
     @State private var showNameAlert = false
     @State private var routeName = ""
@@ -111,12 +120,17 @@ struct RunDetailView: View {
             CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
         }
 
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Map(initialPosition: .rect(mapRect)) {
+                Map(position: $camera) {
                     if coordinates.count > 1 {
                         MapPolyline(coordinates: coordinates)
                             .stroke(Color.brand, lineWidth: 5)
+                    }
+                    if let mark = selectedMark, mark.coordinates.count > 1 {
+                        MapPolyline(coordinates: mark.coordinates)
+                            .stroke(Color.yellow, lineWidth: 8)
                     }
 
                     if let first = coordinates.first {
@@ -136,21 +150,30 @@ struct RunDetailView: View {
                 .mapStyle(MapStyle.standard)
                 .frame(height: 260)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
+                .id("runMap")
+                .onAppear { camera = .rect(mapRect) }
 
                 statsGrid
 
                 if showAchievements {
-                    AchievementSection(run: run)
+                    AchievementSection(run: run) { mark in
+                        selectedMark = mark
+                        let route = SavedRoute(name: "", path: mark.coordinates.map { Coordinate($0) }, distance: mark.distance)
+                        camera = .rect(route.cameraRect)
+                        withAnimation { proxy.scrollTo("runMap", anchor: .top) }
+                    }
                 }
                 RPEEditor(runID: run.id)
 
                 elevationSection
+                PaceChartView(run: run)
 
                 splitsSection
 
                 saveRouteButton
             }
             .padding()
+        }
         }
         .navigationTitle(run.startDate.formatted(date: .abbreviated, time: .shortened))
         .navigationBarTitleDisplayMode(.inline)
@@ -208,7 +231,7 @@ struct RunDetailView: View {
                 Text("Altimetría")
                     .font(.headline)
 
-                ElevationChartView(points: elevation.profile)
+                ElevationChartView(points: elevation.profile, totalDistance: run.distance)
                     .frame(height: 90)
 
                 Text(run.usedBarometer

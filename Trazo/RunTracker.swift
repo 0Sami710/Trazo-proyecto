@@ -3,7 +3,7 @@ import CoreLocation
 import CoreMotion
 import Observation
 
-enum RunState {
+enum RunState: Equatable {
     case idle, running, paused
 }
 

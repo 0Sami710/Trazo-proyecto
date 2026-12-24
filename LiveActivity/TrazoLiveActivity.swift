@@ -9,6 +9,7 @@ struct TrazoLiveActivityBundle: WidgetBundle {
         TrazoRunLiveActivity()
         UpcomingWorkoutWidget()
         UpcomingRaceWidget()
+        WeeklyDistanceWidget()
     }
 }
 

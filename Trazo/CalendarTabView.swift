@@ -44,6 +44,12 @@ struct CalendarTabView: View {
                 .padding(.bottom, 8)
 
                 List {
+                    if !WidgetEvents.sharedContainerAvailable {
+                        Section {
+                            Label("Los widgets no tienen acceso compartido. Revisa la firma del grupo de apps al instalar Trazo.", systemImage: "exclamationmark.triangle")
+                                .font(.footnote)
+                        }
+                    }
                     Section {
                         if dayEvents.isEmpty && dayRuns.isEmpty {
                             Text("Sin eventos este día")
@@ -254,33 +260,30 @@ struct MonthGridView: View {
         let isToday = calendar.isDateInToday(date)
         let dayKinds = kinds(on: date)
         let hasRun = completedDates.contains { calendar.isDate($0, inSameDayAs: date) }
+        let colors = dayKinds.map(\.color) + (hasRun ? [Color.green] : [])
         let textColor: Color = isSelected ? Color.white : (isToday ? Color.brand : Color.primary)
 
         return Button {
             selectedDate = date
         } label: {
-            VStack(spacing: 3) {
+            ZStack {
                 Text("\(calendar.component(.day, from: date))")
                     .font(.body.weight(isToday ? .bold : .regular))
                     .foregroundStyle(textColor)
                     .frame(width: 34, height: 34)
                     .background(Circle().fill(isSelected ? Color.brand : Color.clear))
-
-                HStack(spacing: 3) {
-                    ForEach(dayKinds) { kind in
+                if !colors.isEmpty {
+                    ForEach(Array(colors.enumerated()), id: \.offset) { index, color in
                         Circle()
-                            .fill(kind.color)
-                            .frame(width: 5, height: 5)
-                    }
-
-                    if hasRun {
-                        Circle()
-                            .fill(Color.green)
-                            .frame(width: 5, height: 5)
+                            .trim(from: CGFloat(index) / CGFloat(colors.count),
+                                  to: CGFloat(index + 1) / CGFloat(colors.count))
+                            .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                            .frame(width: 39, height: 39)
                     }
                 }
-                .frame(height: 5)
             }
+            .frame(height: 42)
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.plain)
