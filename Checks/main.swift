@@ -1,4 +1,5 @@
 import Foundation
+import CoreLocation
 
 // Only the types referenced by RunModels outside the performance calculations.
 struct Coordinate: Equatable { var latitude: Double; var longitude: Double }
@@ -40,6 +41,32 @@ for index in 0...6 {
     recorded.points.append(point)
 }
 near(PersonalRecords.best(in: recorded, distance: 5000)!.seconds, 1560)
+let originalPath = PathSimplifier.decimate(recorded.path, minSpacing: 8)
+precondition(recorded.matchesSavedPath(originalPath, distance: 6000))
+precondition(!recorded.matchesSavedPath(Array(originalPath.dropLast()), distance: 6000))
+near(recorded.position(at: 450)!.longitude, 0.015, tolerance: 0.000001)
+let sample = recorded.points[3]
+precondition(recorded.comparison(time: 890, meters: 3000, point: sample)?.ahead == true)
+precondition(recorded.comparison(time: 910, meters: 3000, point: sample)?.ahead == false)
+precondition(recorded.comparison(time: 900, meters: 3000, point: sample)?.ahead == nil)
 recorded.points[2].distance = 100000
 precondition(PersonalRecords.best(in: recorded, distance: 5000) == nil)
-print("Performance checks passed")
+var guide = SessionGuide(plan: IntervalPlan(), ghostID: recorded.id)
+precondition(guide.skip(at: 30, meters: 100, expected: 0, finish: false))
+precondition(guide.phase == 1 && guide.origin == 100)
+precondition(!guide.skip(at: 30, meters: 100, expected: 0, finish: false))
+precondition(guide.advance(270, 900) && guide.phase == 2)
+precondition(guide.skip(at: 300, meters: 930, expected: 2, finish: false))
+precondition(guide.skip(at: 360, meters: 1100, expected: 3, finish: false))
+precondition(guide.skip(at: 365, meters: 1110, expected: 4, finish: true))
+precondition(!guide.advance(1000, 4400))
+let encodedGuide = try JSONEncoder().encode(guide)
+let recovered = try JSONDecoder().decode(SessionGuide.self, from: encodedGuide)
+precondition(recovered.report?.skipped == [0, 2, 3])
+precondition(recovered.report?.stopped == true && recovered.ghostID == recorded.id)
+var direct = SessionGuide(plan: IntervalPlan(warmupMinutes: 0, repeats: 2, recoverySeconds: 0, cooldownMinutes: 0))
+precondition(direct.advance(0, 0) && direct.phase == 1)
+precondition(direct.skip(at: 240, meters: 800, expected: 1, finish: false))
+precondition(direct.phase == 3 && direct.skipped == nil)
+precondition(direct.advance(480, 1600) && direct.phase == 5)
+print("Performance, ghost and interval checks passed")

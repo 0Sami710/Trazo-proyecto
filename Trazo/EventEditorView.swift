@@ -97,6 +97,19 @@ struct EventEditorView: View {
                 if kind == .workout {
                     Section("Intervalos") {
                         Toggle("Entrenamiento por series", isOn: $hasSeries)
+                        if !store.workouts.isEmpty {
+                            Menu("Usar entrenamiento guardado") {
+                                ForEach(store.workouts) { workout in
+                                    Button(workout.name) {
+                                        hasSeries = true
+                                        plan = workout.plan
+                                        if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                            title = workout.name
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         if hasSeries { IntervalEditor(plan: $plan) }
                     }
                 }

@@ -7,10 +7,19 @@ struct RoutesListView: View {
     @Environment(DataStore.self) private var store
     @State private var showEditor = false
 
+    @State private var training = false
+    @State private var draft: SavedWorkout?
+
     var body: some View {
         NavigationStack {
-            Group {
-                if store.routes.isEmpty {
+            VStack(spacing: 0) {
+                Picker("Biblioteca", selection: $training) {
+                    Text("Rutas").tag(false)
+                    Text("Entrenamientos").tag(true)
+                }.pickerStyle(.segmented).padding()
+                if training {
+                    WorkoutLibrary(draft: $draft)
+                } else if store.routes.isEmpty {
                     ContentUnavailableView {
                         Label("Sin rutas", systemImage: "map")
                     } description: {
@@ -40,12 +49,13 @@ struct RoutesListView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
-                        showEditor = true
+                        if training { draft = SavedWorkout() } else { showEditor = true }
                     } label: {
-                        Image(systemName: "plus")
+                        Image(systemName: "plus").accessibilityLabel(training ? "Nuevo entrenamiento" : "Nueva ruta")
                     }
                 }
             }
+            .sheet(item: $draft) { WorkoutEditor(workout: $0) }
             .fullScreenCover(isPresented: $showEditor) {
                 RouteEditorView()
             }

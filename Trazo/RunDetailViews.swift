@@ -10,10 +10,6 @@ struct RunHistoryView: View {
         List {
             Section { WeekPanel() }
             Section { LoadPanel(runs: store.runs) }
-            Section {
-                NavigationLink { PersonalRecordsView() } label: { Label("Mis récords", systemImage: "trophy") }
-                NavigationLink { BackupPanel() } label: { Label("Datos y respaldo", systemImage: "externaldrive") }
-            }
             Section("Historial") {
                 if store.runs.isEmpty { Text("Usa Registrar para guardar tu primera carrera.") }
                 ForEach(store.runs) { run in
@@ -208,6 +204,7 @@ struct RunDetailView: View {
                         withAnimation { proxy.scrollTo("runMap", anchor: .top) }
                     }
                 }
+                if let report = run.intervalReport { IntervalSummary(report: report) }
                 RPEEditor(runID: run.id)
 
                 RunProfiles(run: run, parts: parts, selected: $selectedPoint)
@@ -347,7 +344,8 @@ struct RunDetailView: View {
             name: trimmed.isEmpty ? defaultRouteName : trimmed,
             path: PathSimplifier.decimate(run.path, minSpacing: 8),
             distance: run.distance,
-            elevation: run.elevation
+            elevation: run.elevation,
+            sourceRunID: run.id
         )
         store.addRoute(route)
         savedAsRoute = true

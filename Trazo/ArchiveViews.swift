@@ -8,11 +8,12 @@ struct RunArchive: Codable {
     let events: [PlannedEvent]
     let runs: [RunRecord]
     let goal: Double?
+    var workouts: [SavedWorkout]? = nil
     var valid: Bool {
-        guard version == 1, routes.allSatisfy({ $0.distance >= 0 && $0.distance < 1e9 && $0.path.allSatisfy { CLLocationCoordinate2DIsValid($0.clCoordinate) } }),
+        guard version == 1, (workouts ?? []).allSatisfy({ $0.valid }), routes.allSatisfy({ $0.distance >= 0 && $0.distance < 1e9 && $0.path.allSatisfy { CLLocationCoordinate2DIsValid($0.clCoordinate) } }),
               events.allSatisfy({ $0.intervals?.valid ?? true }) else { return false }
         return runs.allSatisfy { run in
-            run.duration > 0 && run.duration < 1e9 && run.distance > 0 && run.distance < 1e9 &&
+            (run.intervalReport?.plan.valid ?? true) && run.duration > 0 && run.duration < 1e9 && run.distance > 0 && run.distance < 1e9 &&
             (1...10).contains(run.rpe ?? 7) && run.points.allSatisfy { abs($0.latitude) <= 90 && abs($0.longitude) <= 180 && $0.distance >= 0 && $0.time >= 0 }
         }
     }
@@ -40,10 +41,10 @@ struct BackupPanel: View {
     var body: some View {
         Form {
             Section("Datos de Trazo") {
-                Text("\(store.runs.count) carreras · \(store.routes.count) rutas · \(store.events.count) eventos")
+                Text("\(store.runs.count) carreras · \(store.routes.count) rutas · \(store.events.count) eventos · \(store.workouts.count) entrenamientos")
                 Button("Exportar copia completa") {
                     do {
-                        let archive = RunArchive(routes: store.routes, events: store.events, runs: store.runs, goal: UserDefaults.standard.object(forKey: "weeklyGoal") as? Double ?? 40)
+                        let archive = RunArchive(routes: store.routes, events: store.events, runs: store.runs, goal: UserDefaults.standard.object(forKey: "weeklyGoal") as? Double ?? 40, workouts: store.workouts)
                         document = ExportFile(try JSONEncoder().encode(archive))
                         saving = true
                     } catch { message = error.localizedDescription }

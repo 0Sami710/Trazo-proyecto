@@ -17,6 +17,13 @@ struct RunTabView: View {
             Group {
                 if tracker.state == .idle {
                     RunHistoryView()
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                NavigationLink { PersonalRecordsView() } label: {
+                                    Image(systemName: "trophy.fill").foregroundStyle(.orange)
+                                }.accessibilityLabel("Mis récords")
+                            }
+                        }
                         .safeAreaInset(edge: .bottom) {
                             Button {
                                 showRecorder = true
@@ -141,19 +148,22 @@ struct RunSetupView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            Picker("Ruta", selection: $selectedRouteID) {
-                Text("Sin ruta (carrera libre)").tag(UUID?.none)
-                ForEach(store.routes) { route in
-                    Text("\(route.name) · \(Formatters.distance(route.distance))")
-                        .tag(Optional(route.id))
-                }
+            LabeledContent("Ruta") {
+                Picker("Ruta", selection: $selectedRouteID) {
+                    Text("Sin ruta (carrera libre)").tag(UUID?.none)
+                    ForEach(store.routes) { route in
+                        Text("\(route.name) · \(Formatters.distance(route.distance))")
+                            .tag(Optional(route.id))
+                    }
+                }.labelsHidden()
             }
-
             GuidePicker(route: $selectedRouteID, event: $eventID, ghost: $ghostID)
             Button {
-                let plan = store.events.first { $0.id == eventID }?.intervals
-                let ghost = store.runs.first { $0.id == ghostID && $0.routeID == selectedRouteID }
-                tracker.start(routeID: selectedRouteID, plan: plan, ghost: ghost)
+                let plan = store.intervalPlan(for: eventID)
+                let ghost = store.ghosts(for: selectedRouteID).first { $0.id == ghostID }
+                let name = store.workouts.first { $0.id == eventID }?.name
+                    ?? store.events.first { $0.id == eventID }?.title
+                tracker.start(routeID: selectedRouteID, plan: plan, ghost: ghost, workoutName: name)
             } label: {
                 Label("Iniciar", systemImage: "play.fill")
                     .font(.title2.bold())
@@ -190,6 +200,7 @@ struct ActiveRunView: View {
     let onFinished: (RunRecord) -> Void
 
     @State private var camera: MapCameraPosition = .userLocation(followsHeading: false, fallback: .automatic)
+    @State private var showIntervals = false
     @State private var showFinishDialog = false
 
     private var plannedRoute: SavedRoute? {
@@ -202,6 +213,16 @@ struct ActiveRunView: View {
             warnings
             map
             controls
+        }
+        .toolbar {
+            if tracker.guide.plan != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Intervalos") { showIntervals = true }
+                }
+            }
+        }
+        .sheet(isPresented: $showIntervals) {
+            IntervalPanel().presentationDetents([.medium, .large])
         }
         .confirmationDialog("¿Finalizar la carrera?", isPresented: $showFinishDialog, titleVisibility: .visible) {
             Button("Finalizar y guardar") {
@@ -230,8 +251,11 @@ struct ActiveRunView: View {
             let gpsIsWeak: Bool = tracker.lastFixDate.map { context.date.timeIntervalSince($0) > 15 } ?? true
 
             VStack(spacing: 14) {
-                if let guide = tracker.guidance(at: seconds) {
-                    Text(guide).font(.subheadline.bold()).foregroundStyle(Color.brand).minimumScaleFactor(0.7)
+                if let phase = tracker.guide.label(seconds, tracker.distance) {
+                    Text(phase).font(.subheadline.bold()).foregroundStyle(Color.brand).minimumScaleFactor(0.7)
+                }
+                if let gap = tracker.gap(at: seconds) {
+                    Label(gap.text, systemImage: "figure.run").font(.subheadline.bold()).foregroundStyle(gap.color)
                 }
                 statusLine(isPaused: tracker.state == .paused, gpsIsWeak: gpsIsWeak)
 
@@ -298,6 +322,14 @@ struct ActiveRunView: View {
     private var map: some View {
         Map(position: $camera) {
             UserAnnotation()
+
+            if let coordinate = tracker.ghostCoordinate {
+                Annotation("Fantasma", coordinate: coordinate, anchor: .bottom) {
+                    Image(systemName: "figure.run").font(.headline).foregroundStyle(.white)
+                        .padding(7).background(.indigo, in: Circle())
+                        .overlay(Circle().stroke(.white, lineWidth: 2)).shadow(radius: 2)
+                }
+            }
 
             if let route = plannedRoute {
                 MapPolyline(coordinates: route.path.map { $0.clCoordinate })

@@ -65,7 +65,10 @@ struct RouteComparison: View {
     let run: RunRecord
     @State private var chosen: UUID?
     var body: some View {
-        let others = store.runs.filter { run.routeID != nil && $0.routeID == run.routeID && $0.startDate < run.startDate }.sorted { $0.startDate > $1.startDate }
+        let candidates = store.route(withID: run.routeID) == nil
+            ? store.runs.filter { run.routeID != nil && $0.routeID == run.routeID }
+            : store.ghosts(for: run.routeID)
+        let others = candidates.filter { $0.startDate < run.startDate }.sorted { $0.startDate > $1.startDate }
         if let reference = others.first(where: { $0.id == chosen }) ?? others.first {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Misma ruta").font(.headline)

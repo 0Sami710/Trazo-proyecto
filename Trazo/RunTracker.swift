@@ -130,20 +130,28 @@ final class RunTracker {
 
     // MARK: - Control
 
-    private var guide = SessionGuide()
+    private(set) var guide = SessionGuide()
+    private(set) var ghostCoordinate: CLLocationCoordinate2D?
+
+    func gap(at time: Double) -> GhostGap? {
+        ghost?.comparison(time: time, meters: distance, point: points.last)
+    }
+
+    func changeInterval(expected: Int, finish: Bool) {
+        guard state != .idle else { return }
+        let now = activeSeconds(at: Date())
+        guard guide.skip(at: now, meters: distance, expected: expected, finish: finish) else { return }
+        Feedback.kilometerCompleted()
+        publishActivityUpdate()
+        saveSnapshot(force: true)
+    }
     private var ghost: RunRecord?
     @ObservationIgnored private var phaseClock: Task<Void, Never>?
-
-    func guidance(at time: Double) -> String? {
-        let phase = guide.label(time, distance)
-        let gap = guide.difference(ghost, time: time, meters: distance, point: points.last)
-        let lines = [phase, gap].compactMap { $0 }
-        return lines.isEmpty ? nil : lines.joined(separator: "\n")
-    }
 
     private func tickGuide() {
         guard state == .running, guide.plan != nil || ghost != nil else { return }
         let now = Date()
+        if let ghost { ghostCoordinate = ghost.position(at: activeSeconds(at: now)) }
         if guide.advance(activeSeconds(at: now), distance) {
             Feedback.kilometerCompleted()
             publishActivityUpdate()
@@ -153,14 +161,15 @@ final class RunTracker {
         }
     }
 
-    func start(routeID: UUID?, plan: IntervalPlan? = nil, ghost: RunRecord? = nil) {
+    func start(routeID: UUID?, plan: IntervalPlan? = nil, ghost: RunRecord? = nil, workoutName: String? = nil) {
         guard state == .idle else { return }
         resetSession()
         deleteSnapshotFile()
         recoverableSnapshot = nil
-        guide = SessionGuide(plan: plan, ghostID: ghost?.id)
+        guide = SessionGuide(plan: plan, ghostID: ghost?.id, workoutName: workoutName)
         _ = guide.advance(0, 0)
         self.ghost = ghost
+        ghostCoordinate = ghost?.position(at: 0)
         followedRouteID = routeID
         startDate = Date()
         state = .running
@@ -237,6 +246,7 @@ final class RunTracker {
             )
         }
 
+        _ = guide.advance(duration, distance)
         let record = RunRecord(
             startDate: startDate,
             duration: duration,
@@ -246,7 +256,8 @@ final class RunTracker {
             elevation: stats,
             routeID: followedRouteID,
             usedBarometer: usedBarometer,
-            elapsedDuration: endDate.timeIntervalSince(startDate)
+            elapsedDuration: endDate.timeIntervalSince(startDate),
+            intervalReport: guide.report
         )
 
         let finalActivityState = liveActivityState(isPaused: false)
@@ -278,6 +289,7 @@ final class RunTracker {
         followedRouteID = snapshot.routeID
         guide = snapshot.guide ?? SessionGuide()
         ghost = history.first { $0.id == guide.ghostID }
+        ghostCoordinate = ghost?.position(at: activeSeconds(at: Date()))
         baroPoints = snapshot.baroPoints
         recomputeGain()
         recoverableSnapshot = nil
@@ -465,12 +477,15 @@ final class RunTracker {
     private func liveActivityState(isPaused: Bool? = nil) -> RunActivityAttributes.ContentState {
         let elapsed = activeSeconds(at: Date())
         let averagePace = distance > 0 ? elapsed / distance * 1000 : nil
+        let comparison = gap(at: elapsed)
         return RunActivityAttributes.ContentState(
             distanceMeters: distance,
             currentPaceSecondsPerKm: currentPace,
             averagePaceSecondsPerKm: averagePace,
             isPaused: isPaused ?? (state == .paused),
-            guidance: guidance(at: elapsed)
+            guidance: guide.label(elapsed, distance),
+            ghostAhead: comparison?.ahead,
+            ghostText: comparison?.text
         )
     }
 
@@ -528,6 +543,7 @@ final class RunTracker {
         phaseClock = nil
         guide = SessionGuide()
         ghost = nil
+        ghostCoordinate = nil
         distance = 0
         points = []
         splits = []

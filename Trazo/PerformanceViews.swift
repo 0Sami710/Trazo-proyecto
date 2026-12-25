@@ -13,6 +13,9 @@ private func distanceLabel(_ meters: Double) -> String {
 
 struct PredictionsView: View {
     @Environment(DataStore.self) private var store
+    @FocusState private var editingDistance: Bool
+    @State private var showBackup = false
+    @State private var distanceFrame: CGRect = .zero
     @State private var distanceText = ""
     @State private var customKm: Double?
     @State private var customError = false
@@ -26,7 +29,16 @@ struct PredictionsView: View {
                             HStack {
                                 TextField("Kilómetros", text: $distanceText)
                                     .keyboardType(.decimalPad)
+                                    .focused($editingDistance)
+                                    .background {
+                                        GeometryReader { geo in
+                                            Color.clear.onChange(of: geo.frame(in: .global), initial: true) {
+                                                distanceFrame = geo.frame(in: .global)
+                                            }
+                                        }
+                                    }
                                 Button("Predecir") {
+                                    editingDistance = false
                                     let normalized = distanceText.replacingOccurrences(of: ",", with: ".")
                                     let parsed = Double(normalized)
                                     customKm = parsed.flatMap { (0.1...200).contains($0) ? $0 : nil }
@@ -67,7 +79,31 @@ struct PredictionsView: View {
                         description: Text("Guarda una carrera reciente con RPE de 6 o más. Si omites el RPE se usará 7."))
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
+            .contentShape(Rectangle())
+            .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
+                if !distanceFrame.contains(tap.location) { editingDistance = false }
+            })
             .navigationTitle("Predicciones")
+            .navigationDestination(isPresented: $showBackup) { BackupPanel() }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button {
+                            editingDistance = false
+                            showBackup = true
+                        } label: {
+                            Label("Datos y respaldo", systemImage: "externaldrive")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }.accessibilityLabel("Opciones de predicciones")
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Listo") { editingDistance = false }
+                }
+            }
         }
     }
 }

@@ -8,6 +8,8 @@ struct RunActivityAttributes: ActivityAttributes {
         var averagePaceSecondsPerKm: Double?
         var isPaused: Bool
         var guidance: String? = nil
+        var ghostAhead: Bool? = nil
+        var ghostText: String? = nil
     }
 
     var startedAt: Date

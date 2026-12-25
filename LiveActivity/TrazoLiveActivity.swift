@@ -26,7 +26,7 @@ struct TrazoRunLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 4) {
-                        if let guide = context.state.guidance { Text(guide).font(.caption.bold()).multilineTextAlignment(.center) }
+                        GuidanceLines(state: context.state)
                         HStack(spacing: 12) {
                         MetricView(title: "DISTANCIA", value: distance(context.state.distanceMeters))
                         Spacer(minLength: 4)
@@ -47,6 +47,22 @@ struct TrazoRunLiveActivity: Widget {
     }
 }
 
+private struct GuidanceLines: View {
+    let state: RunActivityAttributes.ContentState
+
+    var body: some View {
+        if state.guidance != nil || state.ghostText != nil {
+            VStack(spacing: 1) {
+                if let phase = state.guidance { Text(phase).foregroundStyle(.orange) }
+                if let gap = state.ghostText {
+                    Text(gap).foregroundStyle(state.ghostAhead.map { $0 ? Color.green : Color.red } ?? .white)
+                }
+            }
+            .font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.75)
+        }
+    }
+}
+
 private struct LockScreenRunView: View {
     let context: ActivityViewContext<RunActivityAttributes>
 
@@ -63,7 +79,7 @@ private struct LockScreenRunView: View {
                 }
             }
 
-            if let guide = context.state.guidance { Text(guide).font(.caption.bold()).foregroundStyle(.orange) }
+            GuidanceLines(state: context.state)
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 MetricView(title: "RITMO ACTUAL", value: pace(context.state.currentPaceSecondsPerKm))
                 Spacer(minLength: 4)

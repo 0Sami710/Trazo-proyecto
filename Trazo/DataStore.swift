@@ -9,6 +9,33 @@ final class DataStore {
     private(set) var events: [PlannedEvent] = []
     private(set) var runs: [RunRecord] = []
 
+    private(set) var workouts: [SavedWorkout] = []
+
+    func saveWorkout(_ workout: SavedWorkout) {
+        guard workout.valid else { return }
+        workouts.removeAll { $0.id == workout.id }
+        workouts.insert(workout, at: 0)
+        save()
+    }
+
+    func deleteWorkout(_ workout: SavedWorkout) {
+        workouts.removeAll { $0.id == workout.id }
+        save()
+    }
+
+    func ghosts(for id: UUID?) -> [RunRecord] {
+        guard let route = route(withID: id) else { return [] }
+        return runs.filter { run in
+            guard run.points.count > 1 else { return false }
+            if run.routeID == route.id || run.id == route.sourceRunID { return true }
+            return route.sourceRunID == nil && run.matchesSavedPath(route.path, distance: route.distance)
+        }
+    }
+
+    func intervalPlan(for id: UUID?) -> IntervalPlan? {
+        workouts.first { $0.id == id }?.plan ?? events.first { $0.id == id }?.intervals
+    }
+
     private(set) var medals = MedalBook()
 
     private func rebuildMedals() {
@@ -23,6 +50,7 @@ final class DataStore {
     private struct Payload: Codable {
         var routes: [SavedRoute]
         var events: [PlannedEvent]
+        var workouts: [SavedWorkout]?
     }
 
     init() {
@@ -162,12 +190,14 @@ final class DataStore {
         let allRoutes = merge(routes, backup.routes)
         let allEvents = merge(events, backup.events).sorted { $0.date < $1.date }
         let allRuns = merge(runs, backup.runs).sorted { $0.startDate > $1.startDate }
+        let allWorkouts = merge(workouts, backup.workouts ?? [])
         let encoder = JSONEncoder()
-        let plan = try encoder.encode(Payload(routes: allRoutes, events: allEvents))
+        let plan = try encoder.encode(Payload(routes: allRoutes, events: allEvents, workouts: allWorkouts))
         let history = try encoder.encode(allRuns)
         try plan.write(to: fileURL, options: .atomic)
         routes = allRoutes
         events = allEvents
+        workouts = allWorkouts
         try history.write(to: runsURL, options: .atomic)
         runs = allRuns
         rebuildMedals()
@@ -182,6 +212,7 @@ final class DataStore {
             let payload = try JSONDecoder().decode(Payload.self, from: data)
             routes = payload.routes
             events = payload.events
+            workouts = payload.workouts ?? []
         } catch {
             print("Error cargando datos: \(error)")
         }
@@ -189,7 +220,7 @@ final class DataStore {
 
     private func save() {
         do {
-            let data = try JSONEncoder().encode(Payload(routes: routes, events: events))
+            let data = try JSONEncoder().encode(Payload(routes: routes, events: events, workouts: workouts))
             try data.write(to: fileURL, options: .atomic)
         } catch {
             print("Error guardando datos: \(error)")
