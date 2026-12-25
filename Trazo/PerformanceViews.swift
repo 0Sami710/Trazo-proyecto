@@ -2,6 +2,9 @@ import SwiftUI
 
 private func distanceLabel(_ meters: Double) -> String {
     switch meters {
+    case 400: return "400 m"
+    case 800: return "800 m"
+    case 1609.344: return "1 milla"
     case 21100: return "Media maratón"
     case 42200: return "Maratón"
     default: return "\(Int(meters / 1000)) km"
@@ -43,6 +46,7 @@ struct PredictionsView: View {
                         .background(.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 16))
                         Text("\(forecast.count) sesiones válidas · Mejor esfuerzo del \(forecast.bestDate.formatted(date: .abbreviated, time: .omitted))")
                             .font(.subheadline).foregroundStyle(.secondary)
+                        ForecastTrend(runs: store.runs)
                         ForEach(forecast.predictions) { prediction in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(distanceLabel(prediction.distance)).font(.headline)
@@ -99,29 +103,19 @@ struct RPEEditor: View {
 struct AchievementSection: View {
     @Environment(DataStore.self) private var store
     let run: RunRecord
-    var onSelect: ((PersonalMark) -> Void)? = nil
+    let onSelect: (PersonalMark) -> Void
     var body: some View {
-        let previous = store.runs.filter { $0.id != run.id && $0.startDate <= run.startDate }
-        let old = PersonalRecords.marks(previous)
-        let current = PersonalRecords.marks(previous + [run]).filter { $0.run.id == run.id }
-        let earned = current.filter { mark in
-            let prior = old.first { $0.distance == mark.distance }
-            return prior == nil || (mark.verified && !(prior?.verified ?? false)) ||
-                (mark.verified == prior?.verified && mark.seconds < (prior?.seconds ?? .infinity))
-        }
-        let longest = run.distance > (previous.map(\.distance).max() ?? 0)
-        if !earned.isEmpty || longest {
-            VStack(alignment: .leading, spacing: 8) {
-                Label("Logros de esta carrera", systemImage: "trophy.fill").font(.headline).foregroundStyle(.orange)
-                ForEach(earned) { mark in
-                    Button {
-                        onSelect?(mark)
-                    } label: {
-                        Text("\(old.contains { $0.distance == mark.distance } ? "Récord" : "Primer logro") · \(distanceLabel(mark.distance)) · \(Formatters.clock(mark.seconds))\(mark.verified ? "" : " (orientativo)")")
-                    }
-                    .disabled(onSelect == nil || ![1000.0, 5000.0].contains(mark.distance))
+        let awards = store.medals.earned[run.id] ?? []
+        if !awards.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Logros de esta carrera").font(.headline)
+                ForEach(awards) { award in
+                    if let mark = award.mark {
+                        Button { onSelect(mark) } label: {
+                            Label(award.title, systemImage: "medal.fill").foregroundStyle(award.color)
+                        }
+                    } else { Label(award.title, systemImage: "flag.checkered") }
                 }
-                if longest { Text("Carrera más extensa · \(Formatters.distance(run.distance))") }
             }
         }
     }
@@ -131,24 +125,26 @@ struct PersonalRecordsView: View {
     @Environment(DataStore.self) private var store
     var body: some View {
         List {
-            if let longest = store.runs.max(by: { $0.distance < $1.distance }) {
-                NavigationLink {
-                    RunDetailView(run: longest)
-                } label: {
-                    VStack(alignment: .leading) {
-                        Text("Carrera más extensa").font(.headline)
-                        Text(Formatters.distance(longest.distance)).foregroundStyle(.secondary)
-                    }
+            if let run = store.medals.longest {
+                NavigationLink { RunDetailView(run: run) } label: {
+                    Label("Carrera más extensa · " + Formatters.distance(run.distance), systemImage: "flag.checkered")
                 }
             }
-            ForEach(PersonalRecords.marks(store.runs)) { mark in
-                NavigationLink {
-                    RunDetailView(run: mark.run)
-                } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(distanceLabel(mark.distance)).font(.headline)
-                        Text("\(Formatters.clock(mark.seconds)) · \(mark.run.startDate.formatted(date: .abbreviated, time: .omitted))\(mark.verified ? "" : " · Orientativo")")
-                            .foregroundStyle(.secondary)
+            ForEach(PersonalRecords.distances, id: \.self) { d in
+                if let top = store.medals.podium[d] {
+                    Section(distanceLabel(d)) {
+                        ForEach(top.indices, id: \.self) { i in
+                            let mark = top[i]
+                            NavigationLink { RunDetailView(run: mark.run, initialMark: mark) } label: {
+                                HStack {
+                                    Text(["🥇","🥈","🥉"][i])
+                                    Text(Formatters.clock(mark.seconds)).bold()
+                                    Spacer()
+                                    Text(mark.run.startDate.formatted(date: .abbreviated, time: .omitted)).font(.caption)
+                                }
+                            }
+                        }
+                        if top.first?.verified == false { Text("Marcas orientativas · sin registro de pausas").font(.caption) }
                     }
                 }
             }

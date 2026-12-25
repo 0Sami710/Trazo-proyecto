@@ -109,7 +109,7 @@ struct PersonalMark: Identifiable {
 }
 
 enum PersonalRecords {
-    static let distances: [Double] = [1000, 5000, 10000, 21100, 42200]
+    static let distances: [Double] = [400, 800, 1000, 1609.344, 5000, 10000, 15000, 21100, 42200]
 
     // Interpolate both ends of each candidate window on the distance axis.
     static func best(in run: RunRecord, distance target: Double) -> PersonalMark? {

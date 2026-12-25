@@ -48,6 +48,8 @@ enum EventImporter {
     """
 
     static let formatHelp = """
+    Series opcionales en entrenamientos (tiempos de ritmo en segundos por km):
+    "intervals": {"warmupMinutes":10,"repeats":6,"meters":800,"paceSeconds":270,"recoverySeconds":120,"cooldownMinutes":5}
     type: "workout" (entrenamiento) o "race" (carrera). \
     date: AAAA-MM-DD. time: HH:mm (opcional, por defecto 07:00). \
     distance_km: distancia recomendada (entrenamiento) o total (carrera). \
@@ -183,13 +185,22 @@ enum EventImporter {
         let notes = (dictionary["notes"] as? String)?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 
+        var plan: IntervalPlan?
+        if let raw = dictionary["intervals"], !(raw is NSNull) {
+            guard kind == .workout, let object = raw as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: object),
+                  let value = try? JSONDecoder().decode(IntervalPlan.self, from: data), value.valid else {
+                return .failure(ImportError("Intervalos inválidos. Revisa el formato y el tipo de entrenamiento."))
+            }
+            plan = value
+        }
         return .success(
             PlannedEvent(
                 title: title,
                 kind: kind,
                 date: date,
                 notes: notes,
-                distanceKm: distanceKm
+                distanceKm: distanceKm, intervals: plan
             )
         )
     }

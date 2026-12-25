@@ -7,6 +7,7 @@ struct RunActivityAttributes: ActivityAttributes {
         var currentPaceSecondsPerKm: Double?
         var averagePaceSecondsPerKm: Double?
         var isPaused: Bool
+        var guidance: String? = nil
     }
 
     var startedAt: Date

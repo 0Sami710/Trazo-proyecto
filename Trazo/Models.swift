@@ -93,4 +93,5 @@ struct PlannedEvent: Identifiable, Codable, Hashable {
     /// Entrenamiento: distancia recomendada. Carrera: distancia total (km).
     var distanceKm: Double?
     var addedToCalendar: Bool = false
+    var intervals: IntervalPlan? = nil
 }

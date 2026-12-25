@@ -24,6 +24,7 @@ struct RunSnapshot: Codable {
     var lastSplitTime: Double
     var routeID: UUID?
     var baroPoints: Int
+    var guide: SessionGuide? = nil
 }
 
 // MARK: - Ubicación (también con la pantalla apagada)
@@ -129,11 +130,37 @@ final class RunTracker {
 
     // MARK: - Control
 
-    func start(routeID: UUID?) {
+    private var guide = SessionGuide()
+    private var ghost: RunRecord?
+    @ObservationIgnored private var phaseClock: Task<Void, Never>?
+
+    func guidance(at time: Double) -> String? {
+        let phase = guide.label(time, distance)
+        let gap = guide.difference(ghost, time: time, meters: distance, point: points.last)
+        let lines = [phase, gap].compactMap { $0 }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+
+    private func tickGuide() {
+        guard state == .running, guide.plan != nil || ghost != nil else { return }
+        let now = Date()
+        if guide.advance(activeSeconds(at: now), distance) {
+            Feedback.kilometerCompleted()
+            publishActivityUpdate()
+            saveSnapshot(force: true)
+        } else if now.timeIntervalSince(lastActivityUpdateDate) >= 5 {
+            publishActivityUpdate()
+        }
+    }
+
+    func start(routeID: UUID?, plan: IntervalPlan? = nil, ghost: RunRecord? = nil) {
         guard state == .idle else { return }
         resetSession()
         deleteSnapshotFile()
         recoverableSnapshot = nil
+        guide = SessionGuide(plan: plan, ghostID: ghost?.id)
+        _ = guide.advance(0, 0)
+        self.ghost = ghost
         followedRouteID = routeID
         startDate = Date()
         state = .running
@@ -237,7 +264,7 @@ final class RunTracker {
 
     // MARK: - Recuperación tras un cierre inesperado
 
-    func recoverSession() {
+    func recoverSession(history: [RunRecord]) {
         guard state == .idle, let snapshot = recoverableSnapshot else { return }
         resetSession()
         startDate = snapshot.startDate
@@ -249,6 +276,8 @@ final class RunTracker {
         distance = snapshot.distance
         lastSplitTime = snapshot.lastSplitTime
         followedRouteID = snapshot.routeID
+        guide = snapshot.guide ?? SessionGuide()
+        ghost = history.first { $0.id == guide.ghostID }
         baroPoints = snapshot.baroPoints
         recomputeGain()
         recoverableSnapshot = nil
@@ -283,6 +312,14 @@ final class RunTracker {
     // MARK: - Sensores
 
     private func startSensors() {
+        if guide.plan != nil || ghost != nil {
+            phaseClock = Task { @MainActor [weak self] in
+                while !Task.isCancelled {
+                    do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }
+                    self?.tickGuide()
+                }
+            }
+        }
         let newRecorder = LocationRecorder()
         newRecorder.onLocations = { [weak self] locations in
             self?.handle(locations)
@@ -326,6 +363,7 @@ final class RunTracker {
         for location in locations {
             process(location)
         }
+        tickGuide()
     }
 
     private func process(_ location: CLLocation) {
@@ -431,7 +469,8 @@ final class RunTracker {
             distanceMeters: distance,
             currentPaceSecondsPerKm: currentPace,
             averagePaceSecondsPerKm: averagePace,
-            isPaused: isPaused ?? (state == .paused)
+            isPaused: isPaused ?? (state == .paused),
+            guidance: guidance(at: elapsed)
         )
     }
 
@@ -485,6 +524,10 @@ final class RunTracker {
     // MARK: - Sesión
 
     private func resetSession() {
+        phaseClock?.cancel()
+        phaseClock = nil
+        guide = SessionGuide()
+        ghost = nil
         distance = 0
         points = []
         splits = []
@@ -529,7 +572,7 @@ final class RunTracker {
             distance: distance,
             lastSplitTime: lastSplitTime,
             routeID: followedRouteID,
-            baroPoints: baroPoints
+            baroPoints: baroPoints, guide: guide
         )
         do {
             let data = try JSONEncoder().encode(snapshot)

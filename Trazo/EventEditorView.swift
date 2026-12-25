@@ -12,12 +12,16 @@ struct EventEditorView: View {
     @State private var routeID: UUID?
     @State private var distanceText: String
     @State private var notes: String
+    @State private var hasSeries: Bool
+    @State private var plan: IntervalPlan
     @State private var addToCalendar = false
     @State private var isSaving = false
     @State private var alertText: String?
 
     init(event: PlannedEvent? = nil, initialDate: Date = Date(), routeID: UUID? = nil, distanceKm: Double? = nil) {
         self.existing = event
+        _hasSeries = State(initialValue: event?.intervals != nil)
+        _plan = State(initialValue: event?.intervals ?? IntervalPlan())
         _title = State(initialValue: event?.title ?? "")
         _kind = State(initialValue: event?.kind ?? .workout)
         _date = State(initialValue: event?.date ?? initialDate)
@@ -90,6 +94,13 @@ struct EventEditorView: View {
                     }
                 }
 
+                if kind == .workout {
+                    Section("Intervalos") {
+                        Toggle("Entrenamiento por series", isOn: $hasSeries)
+                        if hasSeries { IntervalEditor(plan: $plan) }
+                    }
+                }
+
                 Section("Notas") {
                     TextField("Notas", text: $notes, axis: .vertical)
                         .lineLimit(3...6)
@@ -150,6 +161,7 @@ struct EventEditorView: View {
         let routeName = store.route(withID: routeID)?.name
 
         var event = existing ?? PlannedEvent(title: "", kind: kind, date: date)
+        event.intervals = kind == .workout && hasSeries ? plan : nil
         event.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         event.kind = kind
         event.date = date

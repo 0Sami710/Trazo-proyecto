@@ -3,7 +3,6 @@ import SwiftUI
 // MARK: - Pestaña de calendario
 
 struct CalendarTabView: View {
-    @Binding var openEventID: UUID?
     @Environment(DataStore.self) private var store
 
     @State private var selectedDate = Date()
@@ -44,12 +43,6 @@ struct CalendarTabView: View {
                 .padding(.bottom, 8)
 
                 List {
-                    if !WidgetEvents.sharedContainerAvailable {
-                        Section {
-                            Label("Los widgets no tienen acceso compartido. Revisa la firma del grupo de apps al instalar Trazo.", systemImage: "exclamationmark.triangle")
-                                .font(.footnote)
-                        }
-                    }
                     Section {
                         if dayEvents.isEmpty && dayRuns.isEmpty {
                             Text("Sin eventos este día")
@@ -146,17 +139,6 @@ struct CalendarTabView: View {
                 AIExportView()
             }
         }
-        .onAppear { openRequestedEvent() }
-        .onChange(of: openEventID) { openRequestedEvent() }
-    }
-
-    private func openRequestedEvent() {
-        guard let id = openEventID else { return }
-        defer { openEventID = nil }
-        guard let event = store.events.first(where: { $0.id == id }) else { return }
-        selectedDate = event.date
-        displayedMonth = event.date
-        editorTarget = EditorTarget(event: event, date: event.date)
     }
 }
 

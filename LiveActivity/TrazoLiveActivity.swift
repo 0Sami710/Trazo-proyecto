@@ -7,9 +7,6 @@ import WidgetKit
 struct TrazoLiveActivityBundle: WidgetBundle {
     var body: some Widget {
         TrazoRunLiveActivity()
-        UpcomingWorkoutWidget()
-        UpcomingRaceWidget()
-        WeeklyDistanceWidget()
     }
 }
 
@@ -28,10 +25,13 @@ struct TrazoRunLiveActivity: Widget {
                     MetricView(title: "RITMO MEDIO", value: pace(context.state.averagePaceSecondsPerKm))
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack(spacing: 12) {
+                    VStack(spacing: 4) {
+                        if let guide = context.state.guidance { Text(guide).font(.caption.bold()).multilineTextAlignment(.center) }
+                        HStack(spacing: 12) {
                         MetricView(title: "DISTANCIA", value: distance(context.state.distanceMeters))
                         Spacer(minLength: 4)
                         RunControlButton(isPaused: context.state.isPaused, compact: true)
+                        }
                     }
                 }
             } compactLeading: {
@@ -51,7 +51,7 @@ private struct LockScreenRunView: View {
     let context: ActivityViewContext<RunActivityAttributes>
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Label(context.attributes.routeName, systemImage: context.state.isPaused ? "pause.circle.fill" : "figure.run")
                     .font(.headline)
@@ -63,6 +63,7 @@ private struct LockScreenRunView: View {
                 }
             }
 
+            if let guide = context.state.guidance { Text(guide).font(.caption.bold()).foregroundStyle(.orange) }
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 MetricView(title: "RITMO ACTUAL", value: pace(context.state.currentPaceSecondsPerKm))
                 Spacer(minLength: 4)

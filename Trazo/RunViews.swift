@@ -81,6 +81,8 @@ struct RunSetupView: View {
     @Environment(DataStore.self) private var store
     @Environment(RunTracker.self) private var tracker
 
+    @State private var eventID: UUID?
+    @State private var ghostID: UUID?
     @State private var selectedRouteID: UUID?
     @State private var camera: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var permission = LocationPermission()
@@ -109,6 +111,7 @@ struct RunSetupView: View {
         }
         .onAppear { permission.request() }
         .onChange(of: selectedRouteID) {
+            ghostID = nil
             updateCamera()
         }
     }
@@ -125,7 +128,7 @@ struct RunSetupView: View {
 
                     HStack {
                         Button("Recuperar") {
-                            tracker.recoverSession()
+                            tracker.recoverSession(history: store.runs)
                         }
                         .buttonStyle(.borderedProminent)
 
@@ -146,8 +149,11 @@ struct RunSetupView: View {
                 }
             }
 
+            GuidePicker(route: $selectedRouteID, event: $eventID, ghost: $ghostID)
             Button {
-                tracker.start(routeID: selectedRouteID)
+                let plan = store.events.first { $0.id == eventID }?.intervals
+                let ghost = store.runs.first { $0.id == ghostID && $0.routeID == selectedRouteID }
+                tracker.start(routeID: selectedRouteID, plan: plan, ghost: ghost)
             } label: {
                 Label("Iniciar", systemImage: "play.fill")
                     .font(.title2.bold())
@@ -224,6 +230,9 @@ struct ActiveRunView: View {
             let gpsIsWeak: Bool = tracker.lastFixDate.map { context.date.timeIntervalSince($0) > 15 } ?? true
 
             VStack(spacing: 14) {
+                if let guide = tracker.guidance(at: seconds) {
+                    Text(guide).font(.subheadline.bold()).foregroundStyle(Color.brand).minimumScaleFactor(0.7)
+                }
                 statusLine(isPaused: tracker.state == .paused, gpsIsWeak: gpsIsWeak)
 
                 HStack(alignment: .top) {

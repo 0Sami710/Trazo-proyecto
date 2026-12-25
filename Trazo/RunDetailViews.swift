@@ -7,36 +7,25 @@ struct RunHistoryView: View {
     @Environment(DataStore.self) private var store
 
     var body: some View {
-        Group {
-            if store.runs.isEmpty {
-                ContentUnavailableView(
-                    "Sin carreras",
-                    systemImage: "figure.run",
-                    description: Text("Tus carreras grabadas aparecerán aquí.")
-                )
-            } else {
-                List {
-                    NavigationLink {
-                        PersonalRecordsView()
-                    } label: {
-                        Label("Mis récords", systemImage: "trophy")
+        List {
+            Section { WeekPanel() }
+            Section { LoadPanel(runs: store.runs) }
+            Section {
+                NavigationLink { PersonalRecordsView() } label: { Label("Mis récords", systemImage: "trophy") }
+                NavigationLink { BackupPanel() } label: { Label("Datos y respaldo", systemImage: "externaldrive") }
+            }
+            Section("Historial") {
+                if store.runs.isEmpty { Text("Usa Registrar para guardar tu primera carrera.") }
+                ForEach(store.runs) { run in
+                    NavigationLink { RunDetailView(run: run) } label: {
+                        RunRow(run: run, preview: true)
                     }
-                    ForEach(store.runs) { run in
-                        NavigationLink {
-                            RunDetailView(run: run)
-                        } label: {
-                            RunRow(run: run)
-                        }
-                    }
-                    .onDelete { offsets in
-                        let toDelete = offsets.map { store.runs[$0] }
-                        toDelete.forEach { store.deleteRun($0) }
-                    }
+                }.onDelete { offsets in
+                    let items = offsets.map { store.runs[$0] }
+                    items.forEach { store.deleteRun($0) }
                 }
             }
-        }
-        .navigationTitle("Historial")
-        .navigationBarTitleDisplayMode(.inline)
+        }.listStyle(.insetGrouped)
     }
 }
 
@@ -44,6 +33,7 @@ struct RunRow: View {
     @Environment(DataStore.self) private var store
     let run: RunRecord
     var tint: Color = Color.brand
+    var preview = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -56,8 +46,18 @@ struct RunRow: View {
                 Spacer()
                 metric("Tiempo", Formatters.clock(run.duration))
                 Spacer()
-                let count = PersonalRecords.marks(store.runs).filter { $0.run.id == run.id }.count
-                metric("Récords", String(count))
+                metric("Logros", String(store.medals.earned[run.id]?.count ?? 0))
+            }
+            if preview {
+                if let award = store.medals.earned[run.id]?.first {
+                    VStack(alignment: .leading) {
+                        Label(award.title, systemImage: "medal.fill").font(.subheadline.bold()).foregroundStyle(award.color)
+                        if let gain = award.improvement {
+                            Text("↓ " + Formatters.clock(gain) + " frente a la marca anterior").font(.caption).foregroundStyle(.green)
+                        }
+                    }.padding(10).frame(maxWidth: .infinity, alignment: .leading).background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
+                }
+                RoutePreview(run: run)
             }
         }
         .padding(.vertical, 8)
@@ -99,6 +99,10 @@ struct RunDetailView: View {
 
     let run: RunRecord
     var showAchievements = true
+    var initialMark: PersonalMark? = nil
+    @State private var selectedPoint: RunPoint?
+    @State private var mode = 0
+    @State private var parts: [TracePart] = []
     @State private var selectedMark: PersonalMark?
     @State private var camera: MapCameraPosition = .automatic
 
@@ -115,16 +119,23 @@ struct RunDetailView: View {
         SavedRoute(name: "", path: run.path, distance: run.distance).cameraRect
     }
 
-    var body: some View {
+    private var routeMap: some View {
         let coordinates = run.points.map {
             CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
         }
-
-        ScrollViewReader { proxy in
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+        return Group {
+                Picker("Mapa", selection: $mode) {
+                    Text("Recorrido").tag(0)
+                    Text("Ritmo").tag(1)
+                    Text("Altitud").tag(2)
+                }.pickerStyle(.segmented)
                 Map(position: $camera) {
-                    if coordinates.count > 1 {
+                    if mode != 0 && !parts.isEmpty {
+                        ForEach(parts) { part in
+                            MapPolyline(coordinates: part.path)
+                                .stroke(part.color(mode, average: run.averagePaceSecondsPerKm ?? 0, low: run.elevation?.minElevation ?? 0, high: run.elevation?.maxElevation ?? 1), lineWidth: 6)
+                        }
+                    } else if coordinates.count > 1 {
                         MapPolyline(coordinates: coordinates)
                             .stroke(Color.brand, lineWidth: 5)
                     }
@@ -133,6 +144,9 @@ struct RunDetailView: View {
                             .stroke(Color.yellow, lineWidth: 8)
                     }
 
+                    if let p = selectedPoint {
+                        Marker("Punto", coordinate: CLLocationCoordinate2D(latitude: p.latitude, longitude: p.longitude)).tint(.purple)
+                    }
                     if let first = coordinates.first {
                         Annotation("Salida", coordinate: first) {
                             WaypointPin(kind: .start)
@@ -151,12 +165,43 @@ struct RunDetailView: View {
                 .frame(height: 260)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .id("runMap")
-                .onAppear { camera = .rect(mapRect) }
+                .onAppear {
+                    parts = TracePart.build(run)
+                    if selectedMark == nil { selectedMark = initialMark }
+                    if let mark = selectedMark {
+                        camera = .rect(SavedRoute(name: "", path: mark.coordinates.map { Coordinate($0) }, distance: mark.distance).cameraRect)
+                    } else { camera = .rect(mapRect) }
+                }
+                if mode != 0 {
+                    HStack {
+                        Text(mode == 1 ? "Más lento" : "Menor altura")
+                        ForEach(TracePart.palette.indices, id: \.self) { i in
+                            Capsule().fill(TracePart.palette[i]).frame(height: 6)
+                        }
+                        Text(mode == 1 ? "Más rápido" : "Mayor altura")
+                    }.font(.caption)
+                    Text(mode == 1 ? "Respecto al ritmo medio · gris sin datos" : "Según la altitud del recorrido · gris sin datos").font(.caption2)
+                }
+                if selectedMark != nil {
+                    Button("Ver recorrido completo") { selectedMark = nil; camera = .rect(mapRect) }
+                }
+        }
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                routeMap
+                NavigationLink { ActivityShare(run: run, awards: store.medals.earned[run.id] ?? []) } label: {
+                    Label("Compartir imagen o GPX", systemImage: "square.and.arrow.up")
+                }
 
                 statsGrid
 
                 if showAchievements {
                     AchievementSection(run: run) { mark in
+                        selectedPoint = nil
                         selectedMark = mark
                         let route = SavedRoute(name: "", path: mark.coordinates.map { Coordinate($0) }, distance: mark.distance)
                         camera = .rect(route.cameraRect)
@@ -165,8 +210,8 @@ struct RunDetailView: View {
                 }
                 RPEEditor(runID: run.id)
 
-                elevationSection
-                PaceChartView(run: run)
+                RunProfiles(run: run, parts: parts, selected: $selectedPoint)
+                RouteComparison(run: run)
 
                 splitsSection
 
@@ -174,6 +219,18 @@ struct RunDetailView: View {
             }
             .padding()
         }
+        }
+        .overlay(alignment: .topTrailing) {
+            if let p = selectedPoint {
+                let center = CLLocationCoordinate2D(latitude: p.latitude, longitude: p.longitude)
+                Map(position: .constant(.region(MKCoordinateRegion(center: center, latitudinalMeters: 450, longitudinalMeters: 450))), interactionModes: []) {
+                    Marker("Km " + Formatters.kmText(p.distance / 1000), coordinate: center).tint(.purple)
+                }
+                .frame(width: 158, height: 130).clipShape(RoundedRectangle(cornerRadius: 14))
+                .overlay(alignment: .topTrailing) {
+                    Button { selectedPoint = nil } label: { Image(systemName: "xmark.circle.fill").font(.title2).padding(5) }
+                }.padding(8)
+            }
         }
         .navigationTitle(run.startDate.formatted(date: .abbreviated, time: .shortened))
         .navigationBarTitleDisplayMode(.inline)
@@ -220,25 +277,6 @@ struct RunDetailView: View {
                 StatTile(title: "Desnivel +", value: Formatters.meters(elevation.gain))
                 StatTile(title: "Desnivel −", value: Formatters.meters(elevation.loss))
                 StatTile(title: "Altura máx.", value: Formatters.meters(elevation.maxElevation))
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var elevationSection: some View {
-        if let elevation = run.elevation {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Altimetría")
-                    .font(.headline)
-
-                ElevationChartView(points: elevation.profile, totalDistance: run.distance)
-                    .frame(height: 90)
-
-                Text(run.usedBarometer
-                     ? "Medida con el barómetro del iPhone."
-                     : "Medida solo con el GPS; puede ser menos precisa.")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
             }
         }
     }

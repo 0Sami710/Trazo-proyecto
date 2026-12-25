@@ -9,6 +9,14 @@ final class DataStore {
     private(set) var events: [PlannedEvent] = []
     private(set) var runs: [RunRecord] = []
 
+    private(set) var medals = MedalBook()
+
+    private func rebuildMedals() {
+        var book = MedalBook()
+        for run in runs.sorted(by: { $0.startDate < $1.startDate }) { book.add(run) }
+        medals = book
+    }
+
     private let fileURL: URL
     private let runsURL: URL
 
@@ -24,19 +32,20 @@ final class DataStore {
         runsURL = base.appendingPathComponent("trazo-runs.json")
         load()
         loadRuns()
-        WidgetEvents.publish(events)
-        WidgetEvents.publishRuns(runs)
+        rebuildMedals()
     }
 
     // MARK: Carreras grabadas
 
     func addRun(_ run: RunRecord) {
         runs.insert(run, at: 0)
+        medals.add(run)
         saveRuns()
     }
 
     func deleteRun(_ run: RunRecord) {
         runs.removeAll { $0.id == run.id }
+        rebuildMedals()
         saveRuns()
     }
 
@@ -67,7 +76,6 @@ final class DataStore {
         do {
             let data = try JSONEncoder().encode(runs)
             try data.write(to: runsURL, options: .atomic)
-            WidgetEvents.publishRuns(runs)
         } catch {
             print("Error guardando carreras: \(error)")
         }
@@ -145,6 +153,27 @@ final class DataStore {
         return events.filter { $0.kind == .race && $0.date >= startOfToday }
     }
 
+    func restore(_ backup: RunArchive) throws {
+        guard backup.valid else { throw CocoaError(.fileReadCorruptFile) }
+        func merge<T: Identifiable>(_ saved: [T], _ additions: [T]) -> [T] {
+            var ids = Set(saved.map(\.id))
+            return saved + additions.filter { ids.insert($0.id).inserted }
+        }
+        let allRoutes = merge(routes, backup.routes)
+        let allEvents = merge(events, backup.events).sorted { $0.date < $1.date }
+        let allRuns = merge(runs, backup.runs).sorted { $0.startDate > $1.startDate }
+        let encoder = JSONEncoder()
+        let plan = try encoder.encode(Payload(routes: allRoutes, events: allEvents))
+        let history = try encoder.encode(allRuns)
+        try plan.write(to: fileURL, options: .atomic)
+        routes = allRoutes
+        events = allEvents
+        try history.write(to: runsURL, options: .atomic)
+        runs = allRuns
+        rebuildMedals()
+        if let goal = backup.goal, goal > 0 { UserDefaults.standard.set(goal, forKey: "weeklyGoal") }
+    }
+
     // MARK: Persistencia
 
     private func load() {
@@ -162,7 +191,6 @@ final class DataStore {
         do {
             let data = try JSONEncoder().encode(Payload(routes: routes, events: events))
             try data.write(to: fileURL, options: .atomic)
-            WidgetEvents.publish(events)
         } catch {
             print("Error guardando datos: \(error)")
         }

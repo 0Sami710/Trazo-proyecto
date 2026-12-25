@@ -5,7 +5,6 @@ struct TrazoApp: App {
     @State private var store = DataStore()
     @State private var tracker: RunTracker
     @State private var selectedTab = 0
-    @State private var openEventID: UUID?
 
     init() {
         let tracker = RunTracker()
@@ -20,7 +19,7 @@ struct TrazoApp: App {
                     .tabItem { Label("Correr", systemImage: "figure.run") }
                     .tag(0)
 
-                CalendarTabView(openEventID: $openEventID)
+                CalendarTabView()
                     .tabItem { Label("Calendario", systemImage: "calendar") }
                     .tag(1)
 
@@ -35,12 +34,6 @@ struct TrazoApp: App {
             .environment(store)
             .environment(tracker)
             .tint(Color.brand)
-            .onOpenURL { url in
-                guard url.scheme == "trazo-events", url.host == "event",
-                      let id = UUID(uuidString: url.lastPathComponent) else { return }
-                selectedTab = 1
-                openEventID = id
-            }
         }
     }
 }
